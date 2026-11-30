@@ -35,7 +35,7 @@ public class SignupService {
     public static final int MIN_TITLES = 5;
     public static final int MAX_TITLES = 50;
     /** tamanho da paleta de cores do front (frontend/src/app/core/social/user-colors.ts) */
-    private static final int COLORS = 8;
+    public static final int COLORS = 8;
 
     static final Pattern USERNAME = Pattern.compile("[a-z0-9][a-z0-9_.]{2,19}");
     static final Pattern EMAIL = Pattern.compile("[^@\\s]+@[^@\\s]+\\.[^@\\s]+");

@@ -20,7 +20,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(authed).pipe(
     catchError((error: unknown) => {
-      const isLogin = req.url.endsWith('/auth/login') || req.url.endsWith('/auth/register');
+      const isLogin = /\/auth\/(login|register|google)$/.test(req.url);
       if (
         error instanceof HttpErrorResponse &&
         error.status === 401 &&

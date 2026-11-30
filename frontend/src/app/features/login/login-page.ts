@@ -5,11 +5,12 @@ import { AuthStore } from '../../core/auth/auth-store';
 import { AuthFrame } from '../../shared/ui/auth-frame';
 import { Button } from '../../shared/ui/button';
 import { Logo } from '../../shared/ui/logo';
+import { GoogleButton } from './google-button';
 
 /** Entrar com usuário (ou e-mail) e senha. Quem não terminou o cadastro segue para /cadastro. */
 @Component({
   selector: 'ww-login-page',
-  imports: [AuthFrame, Button, Logo, RouterLink],
+  imports: [AuthFrame, Button, GoogleButton, Logo, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ww-auth-frame art="entrar">
@@ -17,6 +18,8 @@ import { Logo } from '../../shared/ui/logo';
         <ww-logo class="brand" [size]="30" [mark]="true" />
         <h1 id="entrar">Que bom te ver de novo!</h1>
         <p class="lead">Entre para ver o que a galera curtiu e dar match no filme de hoje.</p>
+
+        <ww-google-button class="google" />
 
         <form (submit)="submit($event)" novalidate>
           <label>
@@ -81,11 +84,14 @@ import { Logo } from '../../shared/ui/logo';
     .lead {
       color: var(--text-2);
     }
+    .google {
+      margin-top: var(--ww-space-6);
+    }
     form {
       display: flex;
       flex-direction: column;
       gap: var(--ww-space-4);
-      margin-top: var(--ww-space-6);
+      margin-top: var(--ww-space-2);
       text-align: left;
     }
     label {

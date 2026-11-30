@@ -142,6 +142,14 @@ export const routes: Routes = [
     data: { shell: 'bare', theme: 'light' } satisfies RouteMeta,
   },
   {
+    // volta do "Continuar com o Google" (?code=&state=)
+    path: 'entrar/google',
+    title: 'Entrando com o Google · wannawatch?',
+    loadComponent: () =>
+      import('./features/login/google-callback-page').then((m) => m.GoogleCallbackPage),
+    data: { shell: 'bare', theme: 'light' } satisfies RouteMeta,
+  },
+  {
     path: 'cadastro',
     title: 'Criar conta · wannawatch?',
     loadComponent: () => import('./features/signup/signup-page').then((m) => m.SignupPage),

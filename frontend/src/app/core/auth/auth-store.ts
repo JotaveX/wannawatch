@@ -1,6 +1,12 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
-import { AccountStatus, LoginResponse, RegisterRequest, UserRef } from '../api/models';
+import {
+  AccountStatus,
+  GoogleLoginRequest,
+  LoginResponse,
+  RegisterRequest,
+  UserRef,
+} from '../api/models';
 import { SocialApi } from '../api/social-api';
 
 const STORAGE_KEY = 'ww.session';
@@ -55,6 +61,11 @@ export class AuthStore {
 
   login(username: string, password: string): Observable<LoginResponse> {
     return this.api.login(username, password).pipe(tap((r) => this.save(r)));
+  }
+
+  /** Entrar com o Google; conta nova já vem com o e-mail confirmado (vai direto para os títulos). */
+  loginWithGoogle(body: GoogleLoginRequest): Observable<LoginResponse> {
+    return this.api.googleLogin(body).pipe(tap((r) => this.save(r)));
   }
 
   /** Etapa 1 do cadastro: a conta já sai logada. */

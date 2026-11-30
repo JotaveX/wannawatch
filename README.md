@@ -42,6 +42,10 @@ O `.env` fica fora do git. Ele é lido pelo docker-compose e pelo back-end. Pree
 - `YOUTUBE_API_KEY`: chave da YouTube Data API v3
   (<https://console.cloud.google.com/apis/credentials>), usada no teste dos vídeos do Reels.
   Vazia = busca desligada.
+- `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`: "ID do cliente OAuth" (tipo "Aplicativo da Web") em
+  <https://console.cloud.google.com/apis/credentials>, para o "Continuar com o Google". Em "URIs de
+  redirecionamento autorizados" cadastre `http://localhost:4200/entrar/google` (e
+  `https://wannawatch.jotave.dev/entrar/google` em produção). Vazias = botão escondido.
 - `RESEND_API_KEY`: chave do [Resend](https://resend.com/api-keys). Preenchida, o código de
   confirmação do cadastro sai pela API do Resend, e `MAIL_FROM` precisa ser de um domínio
   verificado lá (com `onboarding@resend.dev` só chega no e-mail do dono da conta).
@@ -101,6 +105,7 @@ Documentação interativa (Swagger): <http://localhost:8081/swagger-ui.html>
 | `GET /api/search?q=&page=&size=` | Busca fuzzy por título, pessoa e gênero. Se a primeira página tiver menos de 3 acertos pelo nome, pergunta à TMDB e importa o que faltar (veja "Catálogo da busca") |
 | `POST /api/auth/login` · `POST /api/auth/logout` · `GET /api/auth/me` | Login por usuário ou e-mail (devolve o token e a etapa do cadastro em `account`) |
 | `GET /api/auth/account` | Quem está logado e em que etapa do cadastro está (`{ user, account }`) |
+| `GET /api/auth/google` · `POST /api/auth/google` | Entrar com o Google: se está ligado (`{ enabled, clientId }`) · troca o código OAuth2 (`{ code, redirectUri, codeVerifier }`) pela sessão, criando a conta se for nova (mesma resposta do login) |
 | `POST /api/auth/register` | Cadastro, etapa 1: cria a conta já logada e manda o código por e-mail (201) |
 | `PUT /api/me/onboarding/titles` | Cadastro, etapa 2: `{ titleIds, favoriteTitleId? }`, de 5 a 50 títulos (viram "quero ver") |
 | `POST /api/auth/email/verify` · `POST /api/auth/email/resend` | Cadastro, etapa 3: confirma o código (`{ code }`) · manda outro (um por minuto) |
@@ -319,6 +324,7 @@ lateral. Os dados de "onde assistir" vêm da JustWatch, creditada em `/sobre` e 
 | `/reels` | Reels | escuro |
 | `/match`, `/match/:code` | Match: salas abertas e criar sala · sala de espera e votação | claro |
 | `/entrar` | Login (sem navegação) | claro |
+| `/entrar/google` | Volta do Google no "Continuar com o Google" (sem navegação) | claro |
 | `/cadastro` | Criar conta em 3 etapas: conta, títulos de que gosta, confirmar o e-mail (sem navegação) | claro |
 | `/perfil` | Seu perfil: números, curtidas por semana e últimos curtidos | claro |
 | `/ajustes` | Nome, cor, Bu ou foto, favoritos, conta e sair | claro |
@@ -351,6 +357,15 @@ O cadastro (`/cadastro`) tem três etapas, nesta ordem:
 A etapa em que a conta está vem do back (`account` no login e em `GET /api/auth/account`): quem
 entra com o cadastro pela metade volta para a etapa que falta, em qualquer tela. O login aceita
 usuário ou e-mail.
+
+**Continuar com o Google** (em `/entrar` e na primeira etapa do cadastro): OAuth2 "authorization
+code" com PKCE. O front manda a pessoa ao Google com `state` e `code_challenge` (guardados no
+`sessionStorage`), o Google volta para `/entrar/google?code=…` e o back troca o código pelo
+`id_token` com o segredo do cliente. Se a conta Google já entrou antes, só abre a sessão; se já
+existe conta com o mesmo e-mail, o Google é ligado a ela (se esse e-mail ainda não estava confirmado,
+a senha e as sessões antigas são apagadas, porque não dá para saber de quem eram); senão a conta é
+criada com o e-mail já confirmado e um usuário tirado do e-mail, e o cadastro pula direto para
+**Do que você gosta** (não tem a etapa do código). Conta criada pelo Google não tem senha.
 
 Sem conta dá para **ver o catálogo**: Início, detalhes, busca, Séries, Filmes e Sobre. No lugar do
 avatar aparece "Entrar". Swipe, Reels, Match, perfil e ajustes pedem login (levam a

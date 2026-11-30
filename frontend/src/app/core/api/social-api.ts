@@ -7,6 +7,8 @@ import {
   AccountStatus,
   CursorPage,
   FriendsLiked,
+  GoogleConfig,
+  GoogleLoginRequest,
   InteractionSource,
   LoginResponse,
   MediaType,
@@ -43,6 +45,16 @@ export class SocialApi {
   /** Quem está logado e em que etapa do cadastro está. */
   account(): Observable<AccountResponse> {
     return this.http.get<AccountResponse>(`${this.base}/auth/account`);
+  }
+
+  /** Se dá para entrar com o Google (e com qual client_id). */
+  googleConfig(): Observable<GoogleConfig> {
+    return this.http.get<GoogleConfig>(`${this.base}/auth/google`);
+  }
+
+  /** Troca o código do Google pela sessão; a conta é criada se for nova. */
+  googleLogin(body: GoogleLoginRequest): Observable<LoginResponse> {
+    return this.http.post<LoginResponse>(`${this.base}/auth/google`, body);
   }
 
   // --- cadastro ---

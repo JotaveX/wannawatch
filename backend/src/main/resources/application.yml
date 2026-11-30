@@ -76,6 +76,11 @@ wannawatch:
     local:
       dir: ${PHOTOS_LOCAL_DIR:data/photos}
       public-url: ${PHOTOS_LOCAL_PUBLIC_URL:http://localhost:${BACKEND_PORT:8081}/fotos}
+  # Entrar com o Google (OAuth2). Vazias = botão escondido no front.
+  google:
+    client-id: ${GOOGLE_CLIENT_ID:}
+    client-secret: ${GOOGLE_CLIENT_SECRET:}
+    token-url: https://oauth2.googleapis.com/token
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200}
   images:

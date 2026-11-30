@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { AuthStore } from '../../core/auth/auth-store';
 import { Button } from '../../shared/ui/button';
+import { GoogleButton } from '../login/google-button';
 import { problemDetail } from './signup-errors';
 
 type Field = 'displayName' | 'username' | 'email' | 'password';
@@ -30,12 +31,14 @@ export function accountErrors(v: Record<Field, string>): Partial<Record<Field, s
 /** Etapa 1: nome, usuário, e-mail e senha. A conta já sai logada e o código vai por e-mail. */
 @Component({
   selector: 'ww-signup-account-step',
-  imports: [Button],
+  imports: [Button, GoogleButton],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './signup-form.css',
   template: `
     <h1 #heading tabindex="-1">Criar conta</h1>
     <p class="lead">Em três passos: sua conta, do que você gosta e a confirmação do e-mail.</p>
+
+    <ww-google-button class="google" />
 
     <form (submit)="submit($event)" novalidate>
       @for (f of fields; track f.name) {

@@ -242,6 +242,19 @@ export interface AccountResponse {
   account: AccountStatus;
 }
 
+/** GET /api/auth/google — clientId é null quando o login com o Google está desligado */
+export interface GoogleConfig {
+  enabled: boolean;
+  clientId: string | null;
+}
+
+/** POST /api/auth/google — o código que o Google devolveu e o segredo do PKCE */
+export interface GoogleLoginRequest {
+  code: string;
+  redirectUri: string;
+  codeVerifier: string;
+}
+
 /** POST /api/auth/register */
 export interface RegisterRequest {
   displayName: string;
