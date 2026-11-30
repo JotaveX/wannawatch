@@ -107,6 +107,14 @@ const members: Routes = [
     data: feed(),
   },
   {
+    path: 'perfil/:username',
+    title: 'Perfil · wannawatch?',
+    loadComponent: () => import('./features/profile/profile-page').then((m) => m.ProfilePage),
+    resolve: { savedProfile: profileResolver },
+    runGuardsAndResolvers: 'paramsChange',
+    data: feed(),
+  },
+  {
     path: 'ajustes',
     title: 'Ajustes · wannawatch?',
     loadComponent: () => import('./features/settings/settings-page').then((m) => m.SettingsPage),

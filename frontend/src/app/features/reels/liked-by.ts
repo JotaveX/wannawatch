@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { UserRef } from '../../core/api/models';
 import { LikesStore, likedByLabel } from '../../core/social/likes-store';
 import { Avatar } from '../../shared/ui/avatar';
@@ -8,12 +9,13 @@ import { Icon } from '../../shared/ui/icon';
  * Esferas com os amigos que curtiram. Balançam devagar, cada uma num tempo; param com "reduzir
  * movimento". Sem amigos, mostra só o motivo da recomendação, quando houver.
  *
- * `floating` (no reel): só as esferas, sem texto; o nome aparece ao passar o mouse, focar ou tocar
- * na esfera. Para leitores de tela o texto continua lá (escondido), porque descreve o reel.
+ * `floating` (no reel): só as esferas, sem texto; o nome aparece ao passar o mouse ou focar a
+ * esfera, que leva ao perfil da pessoa. Para leitores de tela o texto continua lá (escondido),
+ * porque descreve o reel.
  */
 @Component({
   selector: 'ww-liked-by',
-  imports: [Avatar, Icon],
+  imports: [RouterLink, Avatar, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.none]': '!label()', '[class.floating]': 'floating()' },
   template: `
@@ -23,18 +25,16 @@ import { Icon } from '../../shared/ui/icon';
         <ul class="spheres">
           @for (f of shown(); track f.id; let i = $index) {
             <li [style.animation-delay]="i * -0.9 + 's'">
-              <button
-                type="button"
+              <a
                 class="who"
-                [attr.aria-label]="f.displayName + ' curtiu'"
-                (click)="open.set(open() === f.id ? null : f.id)"
-                (blur)="open.set(null)"
+                [routerLink]="['/perfil', f.username]"
+                [attr.aria-label]="f.displayName + ' curtiu. Ver perfil'"
               >
                 <ww-avatar class="sphere" [user]="f" [size]="40">
                   <span class="heart"><ww-icon name="heart-filled" [size]="9" [stroke]="0" /></span>
                 </ww-avatar>
-              </button>
-              <span class="tip" [class.open]="open() === f.id" aria-hidden="true">
+              </a>
+              <span class="tip" aria-hidden="true">
                 {{ f.displayName }}
               </span>
             </li>
@@ -107,7 +107,7 @@ import { Icon } from '../../shared/ui/icon';
       outline: 2px solid var(--ww-white);
       outline-offset: 0;
     }
-    /* o nome em cima da esfera: passar o mouse, focar ou tocar */
+    /* o nome em cima da esfera: passar o mouse ou focar */
     .tip {
       position: absolute;
       bottom: calc(100% + 6px);
@@ -125,8 +125,7 @@ import { Icon } from '../../shared/ui/icon';
       transition: opacity var(--ww-fast) var(--ww-ease);
     }
     .who:hover + .tip,
-    .who:focus-visible + .tip,
-    .tip.open {
+    .who:focus-visible + .tip {
       opacity: 1;
     }
     .more {
@@ -191,6 +190,4 @@ export class LikedBy {
   protected readonly shown = computed(() => this.friends().slice(0, 3));
   protected readonly rest = computed(() => this.friends().length - this.shown().length);
   protected readonly label = computed(() => likedByLabel(this.friends()) ?? this.reason() ?? null);
-  /** esfera com o nome aberto pelo toque */
-  protected readonly open = signal<number | null>(null);
 }

@@ -61,7 +61,7 @@ describe('ReelsPage', () => {
         ],
       },
     ]);
-    const { fixture, el } = await render();
+    const { el } = await render();
     const [first, second] = Array.from(el.querySelectorAll('ww-reel-item'));
     expect(first.querySelectorAll('.sphere').length).toBe(2);
     // no reel, as esferas flutuam sem texto: o nome fica na esfera (e escondido para leitores de tela)
@@ -69,11 +69,11 @@ describe('ReelsPage', () => {
     expect(first.querySelector('ww-liked-by .visually-hidden')?.textContent).toBe(
       'Bia e Caio curtiram',
     );
-    const sphere = first.querySelector<HTMLButtonElement>('ww-liked-by button')!;
-    expect(sphere.getAttribute('aria-label')).toBe('Bia curtiu');
-    sphere.click();
-    await fixture.whenStable();
-    expect(first.querySelector('ww-liked-by .tip.open')?.textContent?.trim()).toBe('Bia');
+    // cada esfera leva ao perfil de quem curtiu; o nome aparece ao passar o mouse ou focar
+    const sphere = first.querySelector<HTMLAnchorElement>('ww-liked-by a.who')!;
+    expect(sphere.getAttribute('aria-label')).toBe('Bia curtiu. Ver perfil');
+    expect(sphere.getAttribute('href')).toBe('/perfil/bia');
+    expect(first.querySelector('ww-liked-by .tip')?.textContent?.trim()).toBe('Bia');
     expect(
       first.querySelector('button[aria-label="Quero ver"]')?.getAttribute('aria-pressed'),
     ).toBe('true');

@@ -1,4 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { Room } from '../../core/api/models';
 import { Avatar } from '../../shared/ui/avatar';
 import { Button } from '../../shared/ui/button';
@@ -16,16 +27,14 @@ export const NOTICE_MS = 3200;
  */
 @Component({
   selector: 'ww-match-waiting',
-  imports: [Avatar, Button, Icon],
+  imports: [RouterLink, Avatar, Button, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="stage" [style.--glow]="mascot().color" aria-labelledby="espera-titulo">
       <div class="notice-slot" aria-live="polite">
         <!-- @for com track pela key: cada aviso novo é um elemento novo e a animação recomeça -->
         @for (n of notices(); track n.key) {
-          <p class="notice">
-            <span class="wave" aria-hidden="true">👋</span>{{ n.text }}
-          </p>
+          <p class="notice"><span class="wave" aria-hidden="true">👋</span>{{ n.text }}</p>
         }
       </div>
 
@@ -37,7 +46,9 @@ export const NOTICE_MS = 3200;
           <img class="mascot" [src]="mascot().src" alt="" width="176" height="176" />
         </div>
 
-        <p class="kicker">Sala de espera · <span class="code">{{ room().code }}</span></p>
+        <p class="kicker">
+          Sala de espera · <span class="code">{{ room().code }}</span>
+        </p>
         <h1 id="espera-titulo">{{ title() }}</h1>
         <p class="sub">
           <strong>{{ name() }}</strong> · {{ filters() }}
@@ -47,17 +58,29 @@ export const NOTICE_MS = 3200;
       <ul class="people" aria-label="Quem está na sala">
         @for (p of room().participants; track p.user.id) {
           <li class="person">
-            <span class="face">
-              <ww-avatar [user]="p.user" [size]="56" />
-              @if (p.user.id === room().owner.id) {
-                <span class="crown" title="Dono da sala"><ww-icon name="star" [size]="12" [stroke]="2.6" /></span>
-              }
-            </span>
-            <span class="who">{{ p.user.id === meId() ? 'Você' : p.user.displayName }}</span>
+            <a
+              class="profile"
+              [routerLink]="p.user.id === meId() ? '/perfil' : ['/perfil', p.user.username]"
+            >
+              <span class="face">
+                <ww-avatar [user]="p.user" [size]="56" />
+                @if (p.user.id === room().owner.id) {
+                  <span class="crown" title="Dono da sala"
+                    ><ww-icon name="star" [size]="12" [stroke]="2.6"
+                  /></span>
+                }
+              </span>
+              <span class="who">{{ p.user.id === meId() ? 'Você' : p.user.displayName }}</span>
+            </a>
           </li>
         }
         <li class="person seat">
-          <button type="button" class="seat-btn" (click)="invite.emit()" aria-label="Convidar mais gente">
+          <button
+            type="button"
+            class="seat-btn"
+            (click)="invite.emit()"
+            aria-label="Convidar mais gente"
+          >
             <span aria-hidden="true">+</span>
           </button>
           <span class="who">Convidar</span>
@@ -67,8 +90,14 @@ export const NOTICE_MS = 3200;
 
       <div class="footer">
         @if (isOwner()) {
-          <button wwButton variant="primary" size="lg" class="go" (click)="start.emit()"
-                  [disabled]="!canStart() || starting()">
+          <button
+            wwButton
+            variant="primary"
+            size="lg"
+            class="go"
+            (click)="start.emit()"
+            [disabled]="!canStart() || starting()"
+          >
             {{ starting() ? 'Começando…' : 'Começar' }}
           </button>
           @if (startError(); as error) {
@@ -78,7 +107,11 @@ export const NOTICE_MS = 3200;
           }
         } @else {
           <p class="waiting-for">
-            Esperando <strong>{{ room().owner.displayName }}</strong> começar<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            Esperando <strong>{{ room().owner.displayName }}</strong> começar<span
+              class="dots"
+              aria-hidden="true"
+              ><i></i><i></i><i></i
+            ></span>
           </p>
         }
         <div class="secondary">
@@ -86,9 +119,13 @@ export const NOTICE_MS = 3200;
             <ww-icon name="send" [size]="16" [stroke]="2.2" />Convidar
           </button>
           @if (isOwner()) {
-            <button class="text-btn" type="button" (click)="close.emit()" [disabled]="busy()">Fechar sala</button>
+            <button class="text-btn" type="button" (click)="close.emit()" [disabled]="busy()">
+              Fechar sala
+            </button>
           } @else {
-            <button class="text-btn" type="button" (click)="leave.emit()" [disabled]="busy()">Sair da sala</button>
+            <button class="text-btn" type="button" (click)="leave.emit()" [disabled]="busy()">
+              Sair da sala
+            </button>
           }
         </div>
       </div>
@@ -118,7 +155,11 @@ export const NOTICE_MS = 3200;
       inset: -20% -10% auto;
       height: 70%;
       z-index: -1;
-      background: radial-gradient(closest-side, color-mix(in srgb, var(--glow) 28%, transparent), transparent);
+      background: radial-gradient(
+        closest-side,
+        color-mix(in srgb, var(--glow) 28%, transparent),
+        transparent
+      );
       filter: blur(20px);
       animation: glow 6s ease-in-out infinite alternate;
     }
@@ -233,6 +274,16 @@ export const NOTICE_MS = 3200;
       gap: 6px;
       width: 72px;
       animation: pop-in var(--ww-slow) var(--ww-ease-spring) both;
+    }
+    .profile {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      max-width: 100%;
+      border-radius: var(--ww-radius-md);
+      color: inherit;
+      text-decoration: none;
     }
     .face {
       position: relative;

@@ -4,7 +4,7 @@ export interface NavItem {
   label: string;
   path: string;
   icon: IconName;
-  /** só "/" precisa de match exato */
+  /** match exato: "/" e "/perfil" (que não acende no perfil dos outros, /perfil/:username) */
   exact?: boolean;
 }
 
@@ -14,7 +14,7 @@ export const TAB_ITEMS: NavItem[] = [
   { label: 'Swipe', path: '/swipe', icon: 'swipe' },
   { label: 'Reels', path: '/reels', icon: 'reels' },
   { label: 'Match', path: '/match', icon: 'groups' },
-  { label: 'Perfil', path: '/perfil', icon: 'profile' },
+  { label: 'Perfil', path: '/perfil', icon: 'profile', exact: true },
 ];
 
 /** Sem login, no lugar do Perfil. */

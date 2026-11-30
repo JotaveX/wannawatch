@@ -59,6 +59,7 @@ import { ADMIN_ITEM, SIDE_ITEMS } from './nav-items';
           class="me"
           routerLink="/perfil"
           routerLinkActive="active"
+          [routerLinkActiveOptions]="{ exact: true }"
           ariaCurrentWhenActive="page"
           [attr.aria-label]="'Seu perfil: ' + user.displayName"
         >

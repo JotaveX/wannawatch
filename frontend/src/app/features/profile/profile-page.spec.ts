@@ -1,7 +1,8 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { of } from 'rxjs';
 import { API_BASE_URL } from '../../core/api/api-config';
 import { Profile, ProfileActivity } from '../../core/api/models';
 import { ProfilePage } from './profile-page';
@@ -22,11 +23,37 @@ describe('ProfilePage', () => {
   beforeEach(() => {
     localStorage.setItem('ww.session', JSON.stringify({ token: 'tok', user }));
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), { provide: API_BASE_URL, useValue: '/api' }],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: API_BASE_URL, useValue: '/api' },
+      ],
     });
     http = TestBed.inject(HttpTestingController);
   });
   afterEach(() => localStorage.clear());
+
+  /** Refaz o módulo com a rota /perfil/:username (o beforeEach já o instanciou). */
+  function otherProfileRoute(username: string) {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: API_BASE_URL, useValue: '/api' },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            data: of({}),
+            snapshot: { data: {}, paramMap: convertToParamMap({ username }) },
+          },
+        },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  }
 
   async function render(activity: ProfileActivity) {
     const fixture = TestBed.createComponent(ProfilePage);
@@ -51,5 +78,37 @@ describe('ProfilePage', () => {
     expect(cells[0].getAttribute('data-level')).toBe('0');
     expect(el.querySelector('a.edit')!.getAttribute('href')).toBe('/ajustes');
     expect(el.textContent).toContain('você ainda não curtiu nada.');
+  });
+
+  it('no perfil de outra pessoa, busca pelo arroba e não deixa editar', async () => {
+    const bia = { id: 2, username: 'bia', displayName: 'Bia', color: 3, mascot: null };
+    otherProfileRoute('bia');
+    const fixture = TestBed.createComponent(ProfilePage);
+    await fixture.whenStable();
+    http
+      .expectOne('/api/users/bia')
+      .flush({ ...profile, user: bia, email: null, favoriteGenre: null });
+    http
+      .expectOne('/api/users/bia/activity')
+      .flush({ weeklyLikes: Array(12).fill(0), recentLikes: [] });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('h1')!.textContent).toContain('Bia');
+    expect(el.querySelector('a.edit')).toBeNull();
+    expect(el.textContent).toContain('Curtidos de Bia');
+    expect(el.textContent).toContain('Bia ainda não curtiu nada.');
+    expect(el.textContent).not.toContain('Conte pra galera');
+  });
+
+  it('avisa quando o arroba não existe', async () => {
+    otherProfileRoute('ninguem');
+    const fixture = TestBed.createComponent(ProfilePage);
+    await fixture.whenStable();
+    http.expectOne('/api/users/ninguem').flush(null, { status: 404, statusText: 'Not Found' });
+    http
+      .expectOne('/api/users/ninguem/activity')
+      .flush(null, { status: 404, statusText: 'Not Found' });
+    await fixture.whenStable();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('@ninguem');
   });
 });

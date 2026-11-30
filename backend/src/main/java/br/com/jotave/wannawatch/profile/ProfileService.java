@@ -7,6 +7,7 @@ import br.com.jotave.wannawatch.catalog.api.CatalogDtos.TitleCard;
 import br.com.jotave.wannawatch.catalog.application.TitleCards;
 import br.com.jotave.wannawatch.feedback.SignalChangedEvent;
 import br.com.jotave.wannawatch.shared.web.BadRequestException;
+import br.com.jotave.wannawatch.shared.web.NotFoundException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -17,7 +18,10 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** O perfil de quem está logado: ver, editar e o resumo do que a pessoa fez no app. */
+/**
+ * Perfis: o de quem está logado (ver, editar) e o de outras pessoas (só ver, sem o e-mail),
+ * com o resumo do que cada um fez no app.
+ */
 @Service
 @Transactional
 public class ProfileService {
@@ -51,6 +55,7 @@ public class ProfileService {
      */
     public record Stats(int likes, int matches, int rooms, int votes) {}
 
+    /** @param email só vem no meu perfil; no de outra pessoa é null */
     public record Profile(UserRef user, String email, Instant memberSince, GenreRef favoriteGenre,
                           TitleCard favoriteTitle, Stats stats) {}
 
@@ -68,13 +73,23 @@ public class ProfileService {
 
     @Transactional(readOnly = true)
     public Profile get(AuthUser me) {
+        return load(me.id(), true);
+    }
+
+    /** Perfil de outra pessoa (ou o meu, pelo arroba), sem o e-mail. */
+    @Transactional(readOnly = true)
+    public Profile get(String username) {
+        return load(idOf(username), false);
+    }
+
+    private Profile load(long userId, boolean withEmail) {
         Row row = jdbc.sql("""
                 SELECT %s, u.email, u.created_at, g.id AS genre_id, g.name AS genre_name, g.slug AS genre_slug, t.id AS title_id
                 FROM app_user u
                 LEFT JOIN genre g ON g.id = u.favorite_genre_id
                 LEFT JOIN title t ON t.id = u.favorite_title_id
                 WHERE u.id = :id""".formatted(UserRef.COLUMNS))
-                .param("id", me.id())
+                .param("id", userId)
                 .query((rs, n) -> new Row(UserRef.from(rs), rs.getString("email"),
                         rs.getObject("created_at", OffsetDateTime.class).toInstant(),
                         rs.getObject("genre_id", Long.class), rs.getString("genre_name"), rs.getString("genre_slug"),
@@ -83,7 +98,8 @@ public class ProfileService {
         GenreRef genre = row.genreId() == null ? null : new GenreRef(row.genreId(), row.genreName(), row.genreSlug());
         TitleCard title = row.titleId() == null ? null
                 : cards.load(List.of(row.titleId())).stream().findFirst().orElse(null);
-        return new Profile(row.user(), row.email(), row.memberSince(), genre, title, stats(me.id()));
+        return new Profile(row.user(), withEmail ? row.email() : null, row.memberSince(), genre, title,
+                stats(userId));
     }
 
     public Profile update(AuthUser me, Changes changes) {
@@ -112,6 +128,15 @@ public class ProfileService {
 
     @Transactional(readOnly = true)
     public Activity activity(AuthUser me) {
+        return activity(me.id());
+    }
+
+    @Transactional(readOnly = true)
+    public Activity activity(String username) {
+        return activity(idOf(username));
+    }
+
+    private Activity activity(long userId) {
         Instant now = clock.instant();
         Integer[] weeks = new Integer[WEEKS];
         Arrays.fill(weeks, 0);
@@ -120,7 +145,7 @@ public class ProfileService {
                 FROM title_like
                 WHERE user_id = :u AND created_at > :now - make_interval(weeks => :weeks) AND created_at <= :now
                 GROUP BY ago""")
-                .param("u", me.id())
+                .param("u", userId)
                 .param("now", OffsetDateTime.ofInstant(now, clock.getZone()))
                 .param("weeks", WEEKS)
                 .query((rs, n) -> {
@@ -133,9 +158,16 @@ public class ProfileService {
         List<Long> recent = jdbc.sql("""
                 SELECT title_id FROM title_like WHERE user_id = :u
                 ORDER BY created_at DESC, title_id DESC LIMIT :limit""")
-                .param("u", me.id()).param("limit", RECENT_LIKES)
+                .param("u", userId).param("limit", RECENT_LIKES)
                 .query(Long.class).list();
         return new Activity(List.of(weeks), cards.load(recent));
+    }
+
+    private long idOf(String username) {
+        return jdbc.sql("SELECT id FROM app_user WHERE username = lower(trim(:u))")
+                .param("u", username)
+                .query(Long.class).optional()
+                .orElseThrow(() -> new NotFoundException("Usuário não encontrado."));
     }
 
     private Stats stats(long userId) {

@@ -191,9 +191,10 @@ export interface ProfileStats {
   votes: number;
 }
 
-/** GET/PUT /api/me/profile */
+/** GET/PUT /api/me/profile · GET /api/users/{username} */
 export interface Profile {
   user: UserRef;
+  /** só no meu perfil; no de outra pessoa vem null */
   email: string | null;
   /** ISO, quando a conta foi criada */
   memberSince: string;
@@ -202,7 +203,7 @@ export interface Profile {
   stats: ProfileStats;
 }
 
-/** GET /api/me/profile/activity */
+/** GET /api/me/profile/activity · GET /api/users/{username}/activity */
 export interface ProfileActivity {
   /** curtidas por semana, da mais antiga (12 semanas atrás) para a atual */
   weeklyLikes: number[];

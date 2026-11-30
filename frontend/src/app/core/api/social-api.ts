@@ -99,6 +99,17 @@ export class SocialApi {
     return this.http.get<ProfileActivity>(`${this.base}/me/profile/activity`);
   }
 
+  /** Perfil de outra pessoa, pelo arroba (sem o e-mail). */
+  userProfile(username: string): Observable<Profile> {
+    return this.http.get<Profile>(`${this.base}/users/${encodeURIComponent(username)}`);
+  }
+
+  userActivity(username: string): Observable<ProfileActivity> {
+    return this.http.get<ProfileActivity>(
+      `${this.base}/users/${encodeURIComponent(username)}/activity`,
+    );
+  }
+
   updateProfile(changes: ProfileUpdate): Observable<Profile> {
     return this.http.put<Profile>(`${this.base}/me/profile`, changes);
   }

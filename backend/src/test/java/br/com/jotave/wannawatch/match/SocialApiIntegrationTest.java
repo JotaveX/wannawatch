@@ -537,6 +537,24 @@ class SocialApiIntegrationTest {
         }
 
         @Test
+        void mostraOPerfilDeOutraPessoaSemOEmail() throws Exception {
+            like(bia, m1);
+            mvc.perform(get("/api/users/{username}", "Bia").header("Authorization", "Bearer " + jotave))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.user.username").value("bia"))
+                    .andExpect(jsonPath("$.email").value(nullValue()))
+                    .andExpect(jsonPath("$.stats.likes").value(1));
+            mvc.perform(get("/api/users/{username}/activity", "bia").header("Authorization", "Bearer " + jotave))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.weeklyLikes", hasSize(12)))
+                    .andExpect(jsonPath("$.recentLikes[*].title", contains("Filme Um")));
+            mvc.perform(get("/api/users/{username}", "ninguem").header("Authorization", "Bearer " + jotave))
+                    .andExpect(status().isNotFound());
+            mvc.perform(get("/api/users/{username}", "bia"))
+                    .andExpect(status().isUnauthorized());
+        }
+
+        @Test
         void atividadeContaCurtidasPorSemanaEMostraAsRecentes() throws Exception {
             like(jotave, m1);
             like(jotave, m2);

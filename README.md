@@ -112,6 +112,7 @@ Documentação interativa (Swagger): <http://localhost:8081/swagger-ui.html>
 | `POST /api/auth/email/verify` · `POST /api/auth/email/resend` | Cadastro, etapa 3: confirma o código (`{ code }`) · manda outro (um por minuto) |
 | `GET`/`PUT /api/me/profile` · `GET /api/me/profile/activity` | Meu perfil (nome, cor, Bu, favoritos) · curtidas por semana e últimos curtidos |
 | `PUT`/`DELETE /api/me/profile/photo` | Envia (multipart, campo `file`, até 5 MB; vira JPEG 192×192) · remove a foto de perfil. Os usuários trazem `photoUrl` |
+| `GET /api/users/{username}` · `GET /api/users/{username}/activity` | Perfil de outra pessoa (com login; o mesmo formato do meu, sem o e-mail; 404 se o arroba não existe) · curtidas por semana e últimos curtidos dela |
 | `PUT`/`DELETE /api/likes/{titleId}?source=` | "Quero ver" |
 | `PUT`/`DELETE /api/titles/{id}/signals/{kind}?source=` | Passa, talvez, já vi ou salvar (`kind`: `PASS`, `MAYBE`, `SEEN`, `SAVED`) |
 | `GET /api/me/signals?ids=1,2,3` | Para cada título: quais sinais eu marquei |
@@ -328,6 +329,7 @@ lateral. Os dados de "onde assistir" vêm da JustWatch, creditada em `/sobre` e 
 | `/entrar/google` | Volta do Google no "Continuar com o Google" (sem navegação) | claro |
 | `/cadastro` | Criar conta em 3 etapas: conta, títulos de que gosta, confirmar o e-mail (pelo Google, 2: confirmar nome e usuário, títulos) (sem navegação) | claro |
 | `/perfil` | Seu perfil: números, curtidas por semana e últimos curtidos | claro |
+| `/perfil/:username` | Perfil de outra pessoa (sem editar). Chega-se por ele tocando nas esferas de quem curtiu no Reels ou nas pessoas da sala de espera do Match | claro |
 | `/ajustes` | Nome, cor, Bu ou foto, favoritos, conta e sair | claro |
 | `/admin/videos` | Só administradores: teste dos vídeos do Reels, duas abas: Verificação (fila dos pendentes por título com Aprovar/Reprovar só em ícone, busca no YouTube com "Pular títulos que já têm vídeo aprovado" e busca avançada — de onde, tipo, gênero, ano, buscar de novo —, "Reprovar todos") e Histórico (aprovados/reprovados, com filtro, busca e "Desfazer") (link "Vídeos" abaixo de Ajustes na barra lateral e em Ajustes › Conta) | claro |
 | `/sobre` | Sobre e créditos | claro |

@@ -24,25 +24,44 @@
               {{ p.favoriteGenre ? 'favorito' : 'Favorito' }} de todos os tempos:
               <a [routerLink]="titleLink(t)">{{ t.title }}</a>
             }
-          } @else {
-            <span class="muted">Conte pra galera o que você ama assistir: escolha um gênero e um favorito nos ajustes.</span>
+          } @else if (isMe()) {
+            <span class="muted"
+              >Conte pra galera o que você ama assistir: escolha um gênero e um favorito nos
+              ajustes.</span
+            >
           }
         </p>
       </div>
-      <a wwButton variant="soft" size="sm" class="edit" routerLink="/ajustes">
-        <ww-icon name="edit" [size]="16" />
-        Editar perfil
-      </a>
+      @if (isMe()) {
+        <a wwButton variant="soft" size="sm" class="edit" routerLink="/ajustes">
+          <ww-icon name="edit" [size]="16" />
+          Editar perfil
+        </a>
+      }
     </header>
 
     <div class="cards">
       <section class="card" aria-labelledby="numeros">
-        <h2 id="numeros" class="sr-only">Seus números</h2>
+        <h2 id="numeros" class="sr-only">
+          {{ isMe() ? 'Seus números' : 'Números de ' + p.user.displayName }}
+        </h2>
         <dl class="stats">
-          <div><dt>curtidos</dt><dd>{{ p.stats.likes }}</dd></div>
-          <div><dt>matches</dt><dd>{{ p.stats.matches }}</dd></div>
-          <div><dt>salas de Match</dt><dd>{{ p.stats.rooms }}</dd></div>
-          <div><dt>votos no Match</dt><dd>{{ p.stats.votes }}</dd></div>
+          <div>
+            <dt>curtidos</dt>
+            <dd>{{ p.stats.likes }}</dd>
+          </div>
+          <div>
+            <dt>matches</dt>
+            <dd>{{ p.stats.matches }}</dd>
+          </div>
+          <div>
+            <dt>salas de Match</dt>
+            <dd>{{ p.stats.rooms }}</dd>
+          </div>
+          <div>
+            <dt>votos no Match</dt>
+            <dd>{{ p.stats.votes }}</dd>
+          </div>
         </dl>
       </section>
 
@@ -54,8 +73,14 @@
             <button type="button" class="link" (click)="loadActivity()">Tentar de novo</button>
           </p>
         } @else {
-          <ol class="weeks" [class.loading]="!activity()" [style.--accent]="accent()"
-              [attr.aria-label]="activity() ? likesInWeeks() + ' curtidas nas últimas 12 semanas' : 'Carregando'">
+          <ol
+            class="weeks"
+            [class.loading]="!activity()"
+            [style.--accent]="accent()"
+            [attr.aria-label]="
+              activity() ? likesInWeeks() + ' curtidas nas últimas 12 semanas' : 'Carregando'
+            "
+          >
             @for (w of weeks(); track $index) {
               <li [attr.data-level]="w.level" [attr.title]="activity() ? w.label : null">
                 <span class="sr-only">{{ w.label }}</span>
@@ -72,11 +97,15 @@
 
     <section aria-labelledby="curtidos">
       <div class="section-head">
-        <h2 id="curtidos" class="card-title">Seus curtidos</h2>
-        <a class="more" routerLink="/swipe">
-          <ww-icon name="plus" [size]="14" [stroke]="2.5" />
-          curtir mais
-        </a>
+        <h2 id="curtidos" class="card-title">
+          {{ isMe() ? 'Seus curtidos' : 'Curtidos de ' + p.user.displayName }}
+        </h2>
+        @if (isMe()) {
+          <a class="more" routerLink="/swipe">
+            <ww-icon name="plus" [size]="14" [stroke]="2.5" />
+            curtir mais
+          </a>
+        }
       </div>
       <div class="card">
         @if (activity(); as a) {
@@ -85,8 +114,14 @@
               @for (t of a.recentLikes; track t.id) {
                 <li>
                   <a [routerLink]="titleLink(t)">
-                    <ww-poster class="art" [image]="t.poster" [widths]="[185, 342]" sizes="140px"
-                               [seed]="t.id" [title]="t.title" />
+                    <ww-poster
+                      class="art"
+                      [image]="t.poster"
+                      [widths]="[185, 342]"
+                      sizes="140px"
+                      [seed]="t.id"
+                      [title]="t.title"
+                    />
                     <span class="name">{{ t.title }}</span>
                   </a>
                 </li>
@@ -95,12 +130,21 @@
           } @else {
             <div class="empty">
               <img [src]="emptyBu.src" alt="" width="88" height="88" />
-              <strong>você ainda não curtiu nada.</strong>
-              <p>dá um "quero ver" no <a routerLink="/swipe">Swipe</a> ou no <a routerLink="/reels">Reels</a> e ele aparece aqui.</p>
+              @if (isMe()) {
+                <strong>você ainda não curtiu nada.</strong>
+                <p>
+                  dá um "quero ver" no <a routerLink="/swipe">Swipe</a> ou no
+                  <a routerLink="/reels">Reels</a> e ele aparece aqui.
+                </p>
+              } @else {
+                <strong>{{ p.user.displayName }} ainda não curtiu nada.</strong>
+              }
             </div>
           }
         } @else if (activityError()) {
-          <p class="empty muted">Não deu pra carregar seus curtidos.</p>
+          <p class="empty muted">
+            Não deu pra carregar {{ isMe() ? 'seus curtidos' : 'os curtidos' }}.
+          </p>
         } @else {
           <ul class="posters" aria-hidden="true">
             @for (i of [1, 2, 3, 4, 5, 6]; track i) {
@@ -111,9 +155,14 @@
       </div>
     </section>
   </div>
+} @else if (notFound()) {
+  <div class="state" role="alert">
+    <p>Não achamos ninguém com o arroba &#64;{{ owner() }}.</p>
+    <a wwButton variant="outline" routerLink="/">Voltar ao início</a>
+  </div>
 } @else if (loadError()) {
   <div class="state" role="alert">
-    <p>Não deu pra carregar seu perfil.</p>
+    <p>Não deu pra carregar {{ isMe() ? 'seu perfil' : 'esse perfil' }}.</p>
     <button wwButton variant="outline" (click)="load()">Tentar de novo</button>
   </div>
 } @else {
