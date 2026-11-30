@@ -22,8 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
  * <ol>
  *   <li>já entrou com essa conta Google antes ({@code google_sub}) → só abre a sessão;</li>
  *   <li>já existe conta com o mesmo e-mail → liga o Google a ela e abre a sessão;</li>
- *   <li>senão cria a conta, com o e-mail já confirmado (o Google garante), e o front segue direto
- *       para a etapa dos títulos.</li>
+ *   <li>senão cria a conta, com o e-mail já confirmado (o Google garante); o nome e o usuário vêm
+ *       da conta Google e a pessoa confirma (ou troca) os dois antes dos títulos.</li>
  * </ol>
  */
 @Service
@@ -103,8 +103,9 @@ public class GoogleLoginService {
         if (name.length() > 40) name = name.substring(0, 40).strip();
         try {
             return jdbc.sql("""
-                    INSERT INTO app_user (username, display_name, email, google_sub, color, email_verified_at)
-                    VALUES (:u, :name, :email, :s, :color, :now)
+                    INSERT INTO app_user (username, display_name, email, google_sub, color, email_verified_at,
+                                          profile_confirmed_at)
+                    VALUES (:u, :name, :email, :s, :color, :now, NULL)
                     RETURNING id""")
                     .param("u", freeUsername(local)).param("name", name).param("email", email)
                     .param("s", who.subject()).param("color", random.nextInt(SignupService.COLORS))

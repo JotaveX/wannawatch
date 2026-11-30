@@ -1,6 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 import {
+  AccountResponse,
   AccountStatus,
   GoogleLoginRequest,
   LoginResponse,
@@ -18,8 +19,11 @@ interface Session {
   account?: AccountStatus;
 }
 
-/** Etapa do cadastro que falta, na ordem: conta → títulos → e-mail. */
-export type SignupStep = 'account' | 'titles' | 'email' | 'done';
+/**
+ * Etapa do cadastro que falta, na ordem: conta → títulos → e-mail. Quem entrou pelo Google troca a
+ * conta por 'profile' (confirmar o nome e o usuário que vieram de lá) e não tem a do e-mail.
+ */
+export type SignupStep = 'account' | 'profile' | 'titles' | 'email' | 'done';
 
 /**
  * Quem está logado. A sessão (token + usuário + etapa do cadastro) fica no localStorage para
@@ -47,6 +51,8 @@ export class AuthStore {
     if (!session) return 'account';
     const account = session.account;
     if (!account) return 'done';
+    // sessão salva antes do campo existir: ausente conta como confirmado
+    if (account.profileConfirmed === false) return 'profile';
     if (!account.titlesPicked) return 'titles';
     if (!account.emailVerified) return 'email';
     return 'done';
@@ -90,6 +96,16 @@ export class AuthStore {
   logout(): void {
     if (this.token()) this.api.logout().subscribe({ error: () => undefined });
     this.clear();
+  }
+
+  /** Conta do Google: confirma o nome e o usuário e segue para os títulos. */
+  confirmProfile(displayName: string, username: string): Observable<AccountResponse> {
+    return this.api.confirmProfile(displayName, username).pipe(
+      tap(({ user, account }) => {
+        const session = this.session();
+        if (session) this.save({ ...session, user, account });
+      }),
+    );
   }
 
   /** Atualiza o usuário guardado na sessão (depois de editar o perfil). */

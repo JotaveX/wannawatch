@@ -15,13 +15,21 @@ import { problemDetail } from './signup-errors';
 
 type Field = 'displayName' | 'username' | 'email' | 'password';
 
-/** Mesmas regras do SignupService no back, para avisar antes de enviar. */
-export function accountErrors(v: Record<Field, string>): Partial<Record<Field, string>> {
-  const errors: Partial<Record<Field, string>> = {};
+type NameField = 'displayName' | 'username';
+
+/** Nome e usuário: as mesmas regras do SignupService no back (também na confirmação do Google). */
+export function nameErrors(v: Record<NameField, string>): Partial<Record<NameField, string>> {
+  const errors: Partial<Record<NameField, string>> = {};
   if (!v.displayName.trim()) errors.displayName = 'Diga como quer ser chamado.';
   else if (v.displayName.trim().length > 40) errors.displayName = 'O nome pode ter até 40 letras.';
   if (!/^[a-z0-9][a-z0-9_.]{2,19}$/.test(v.username.trim().toLowerCase()))
     errors.username = 'De 3 a 20 caracteres: letras minúsculas, números, _ ou ponto.';
+  return errors;
+}
+
+/** Mesmas regras do SignupService no back, para avisar antes de enviar. */
+export function accountErrors(v: Record<Field, string>): Partial<Record<Field, string>> {
+  const errors: Partial<Record<Field, string>> = nameErrors(v);
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email.trim()))
     errors.email = 'Esse e-mail não parece certo.';
   if (v.password.length < 8) errors.password = 'A senha precisa de pelo menos 8 caracteres.';

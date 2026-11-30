@@ -64,6 +64,14 @@ export class SocialApi {
     return this.http.post<LoginResponse>(`${this.base}/auth/register`, body);
   }
 
+  /** Conta criada pelo Google: confirma (ou troca) o nome e o usuário antes dos títulos. */
+  confirmProfile(displayName: string, username: string): Observable<AccountResponse> {
+    return this.http.put<AccountResponse>(`${this.base}/me/onboarding/profile`, {
+      displayName,
+      username,
+    });
+  }
+
   /** Etapa 2: 5 a 50 títulos (viram "quero ver") e o favorito, que precisa estar entre eles. */
   pickTitles(titleIds: number[], favoriteTitleId: number | null): Observable<AccountStatus> {
     return this.http.put<AccountStatus>(`${this.base}/me/onboarding/titles`, {

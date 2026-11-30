@@ -9,8 +9,8 @@ import { safeReturn } from './login-page';
 
 /**
  * /entrar/google — o Google volta para cá com ?code=&state= (ou ?error=). Troca o código pela
- * sessão e segue: cadastro completo vai para ?volta=; conta nova vai para /cadastro, que abre direto
- * na etapa dos títulos (o e-mail já vem confirmado pelo Google).
+ * sessão e segue: cadastro completo vai para ?volta=; conta nova vai para /cadastro, que pede para
+ * confirmar o nome e o usuário e depois os títulos (o e-mail já vem confirmado pelo Google).
  */
 @Component({
   selector: 'ww-google-callback-page',
@@ -93,7 +93,7 @@ export class GoogleCallbackPage implements OnInit {
       next: ({ account }) => {
         const back = safeReturn(volta);
         if (account.complete) this.router.navigateByUrl(back, { replaceUrl: true });
-        // conta nova: o cadastro abre direto na etapa dos títulos
+        // conta nova: o cadastro abre na confirmação do nome e do usuário
         else
           this.router.navigate(['/cadastro'], {
             queryParams: back !== '/' ? { volta: back } : {},

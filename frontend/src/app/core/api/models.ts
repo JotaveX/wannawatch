@@ -224,7 +224,9 @@ export interface AccountStatus {
   emailVerified: boolean;
   /** já escolheu os títulos de que gosta (pelo menos 5) */
   titlesPicked: boolean;
-  /** as duas etapas feitas: pode usar o app inteiro */
+  /** já confirmou o nome e o usuário (só a conta criada pelo Google começa sem) */
+  profileConfirmed: boolean;
+  /** todas as etapas feitas: pode usar o app inteiro */
   complete: boolean;
   /** administrador: vê a revisão dos vídeos do Reels (/admin/videos) */
   admin: boolean;

@@ -9,6 +9,7 @@ const done = {
   email: 'x@exemplo.com',
   emailVerified: true,
   titlesPicked: true,
+  profileConfirmed: true,
   complete: true,
   admin: false,
 };

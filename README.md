@@ -107,6 +107,7 @@ Documentação interativa (Swagger): <http://localhost:8081/swagger-ui.html>
 | `GET /api/auth/account` | Quem está logado e em que etapa do cadastro está (`{ user, account }`) |
 | `GET /api/auth/google` · `POST /api/auth/google` | Entrar com o Google: se está ligado (`{ enabled, clientId }`) · troca o código OAuth2 (`{ code, redirectUri, codeVerifier }`) pela sessão, criando a conta se for nova (mesma resposta do login) |
 | `POST /api/auth/register` | Cadastro, etapa 1: cria a conta já logada e manda o código por e-mail (201) |
+| `PUT /api/me/onboarding/profile` | Cadastro pelo Google: confirma (ou troca) o nome e o usuário que vieram do Google, `{ displayName, username }` → `{ user, account }` |
 | `PUT /api/me/onboarding/titles` | Cadastro, etapa 2: `{ titleIds, favoriteTitleId? }`, de 5 a 50 títulos (viram "quero ver") |
 | `POST /api/auth/email/verify` · `POST /api/auth/email/resend` | Cadastro, etapa 3: confirma o código (`{ code }`) · manda outro (um por minuto) |
 | `GET`/`PUT /api/me/profile` · `GET /api/me/profile/activity` | Meu perfil (nome, cor, Bu, favoritos) · curtidas por semana e últimos curtidos |
@@ -325,7 +326,7 @@ lateral. Os dados de "onde assistir" vêm da JustWatch, creditada em `/sobre` e 
 | `/match`, `/match/:code` | Match: salas abertas e criar sala · sala de espera e votação | claro |
 | `/entrar` | Login (sem navegação) | claro |
 | `/entrar/google` | Volta do Google no "Continuar com o Google" (sem navegação) | claro |
-| `/cadastro` | Criar conta em 3 etapas: conta, títulos de que gosta, confirmar o e-mail (sem navegação) | claro |
+| `/cadastro` | Criar conta em 3 etapas: conta, títulos de que gosta, confirmar o e-mail (pelo Google, 2: confirmar nome e usuário, títulos) (sem navegação) | claro |
 | `/perfil` | Seu perfil: números, curtidas por semana e últimos curtidos | claro |
 | `/ajustes` | Nome, cor, Bu ou foto, favoritos, conta e sair | claro |
 | `/admin/videos` | Só administradores: teste dos vídeos do Reels, duas abas: Verificação (fila dos pendentes por título com Aprovar/Reprovar só em ícone, busca no YouTube com "Pular títulos que já têm vídeo aprovado" e busca avançada — de onde, tipo, gênero, ano, buscar de novo —, "Reprovar todos") e Histórico (aprovados/reprovados, com filtro, busca e "Desfazer") (link "Vídeos" abaixo de Ajustes na barra lateral e em Ajustes › Conta) | claro |
@@ -364,8 +365,10 @@ code" com PKCE. O front manda a pessoa ao Google com `state` e `code_challenge` 
 `id_token` com o segredo do cliente. Se a conta Google já entrou antes, só abre a sessão; se já
 existe conta com o mesmo e-mail, o Google é ligado a ela (se esse e-mail ainda não estava confirmado,
 a senha e as sessões antigas são apagadas, porque não dá para saber de quem eram); senão a conta é
-criada com o e-mail já confirmado e um usuário tirado do e-mail, e o cadastro pula direto para
-**Do que você gosta** (não tem a etapa do código). Conta criada pelo Google não tem senha.
+criada com o e-mail já confirmado, o nome do Google e um usuário tirado do e-mail. O cadastro dela
+tem só duas etapas: **Sua conta**, com o nome e o usuário já preenchidos (é preciso confirmar, mantendo
+ou trocando, para seguir; `account.profileConfirmed`), e **Do que você gosta**. Não tem a etapa do
+código. Conta criada pelo Google não tem senha.
 
 Sem conta dá para **ver o catálogo**: Início, detalhes, busca, Séries, Filmes e Sobre. No lugar do
 avatar aparece "Entrar". Swipe, Reels, Match, perfil e ajustes pedem login (levam a

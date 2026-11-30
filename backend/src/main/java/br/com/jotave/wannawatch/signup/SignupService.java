@@ -1,6 +1,7 @@
 package br.com.jotave.wannawatch.signup;
 
 import br.com.jotave.wannawatch.auth.AccountStatus;
+import br.com.jotave.wannawatch.auth.AuthController.AccountResponse;
 import br.com.jotave.wannawatch.auth.AuthService;
 import br.com.jotave.wannawatch.auth.AuthUser;
 import br.com.jotave.wannawatch.auth.UserRef;
@@ -24,7 +25,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Cadastro em etapas: (1) criar a conta, que já entra logada e recebe o código por e-mail;
+ * Cadastro em etapas: (1) criar a conta, que já entra logada e recebe o código por e-mail (pelo
+ * Google, em vez disso, confirma o nome e o usuário que vieram de lá);
  * (2) escolher os títulos de que gosta, que viram "quero ver" e alimentam a recomendação;
  * (3) confirmar o e-mail ({@link EmailVerificationService}).
  */
@@ -63,15 +65,12 @@ public class SignupService {
     public record Registered(String token, UserRef user, AccountStatus account) {}
 
     public Registered register(NewAccount account) {
-        String name = account.displayName() == null ? "" : account.displayName().strip().replaceAll("\\s+", " ");
-        String username = account.username() == null ? "" : account.username().strip().toLowerCase(Locale.ROOT);
+        String name = cleanName(account.displayName());
+        String username = cleanUsername(account.username());
         String email = account.email() == null ? "" : account.email().strip().toLowerCase(Locale.ROOT);
         String password = account.password() == null ? "" : account.password();
 
-        if (name.isEmpty()) throw new BadRequestException("Diga como quer ser chamado.");
-        if (name.length() > 40) throw new BadRequestException("O nome pode ter até 40 letras.");
-        if (!USERNAME.matcher(username).matches())
-            throw new BadRequestException("O usuário precisa de 3 a 20 caracteres: letras minúsculas, números, _ ou ponto.");
+        checkNameAndUsername(name, username);
         if (email.length() > 254 || !EMAIL.matcher(email).matches())
             throw new BadRequestException("Esse e-mail não parece certo.");
         if (password.length() < 8) throw new BadRequestException("A senha precisa de pelo menos 8 caracteres.");
@@ -95,6 +94,32 @@ public class SignupService {
         }
         verification.issue(id);
         return new Registered(auth.startSession(id), auth.ref(id), auth.status(id));
+    }
+
+    /**
+     * Conta criada pelo Google: confirma (ou troca) o nome e o usuário que vieram do Google antes dos
+     * títulos. Pode repetir: só troca o que mudou.
+     */
+    public AccountResponse confirmProfile(AuthUser user, String displayName, String username) {
+        String name = cleanName(displayName);
+        String handle = cleanUsername(username);
+        checkNameAndUsername(name, handle);
+        boolean taken = jdbc.sql("SELECT EXISTS (SELECT 1 FROM app_user WHERE username = :u AND id <> :id)")
+                .param("u", handle).param("id", user.id()).query(Boolean.class).single();
+        if (taken) throw new ConflictException("Esse usuário já existe. Tente outro.");
+        try {
+            jdbc.sql("""
+                    UPDATE app_user
+                    SET display_name = :name, username = :u,
+                        profile_confirmed_at = coalesce(profile_confirmed_at, :now)
+                    WHERE id = :id""")
+                    .param("name", name).param("u", handle).param("now", Timestamp.from(clock.instant()))
+                    .param("id", user.id())
+                    .update();
+        } catch (DuplicateKeyException e) {
+            throw new ConflictException("Esse usuário acabou de ser usado. Tente outro.");
+        }
+        return new AccountResponse(auth.ref(user.id()), auth.status(user.id()));
     }
 
     /**
@@ -123,6 +148,21 @@ public class SignupService {
         // o favorito também entra no perfil de gosto
         events.publishEvent(new SignalChangedEvent(user.id()));
         return auth.status(user.id());
+    }
+
+    private static String cleanName(String name) {
+        return name == null ? "" : name.strip().replaceAll("\\s+", " ");
+    }
+
+    private static String cleanUsername(String username) {
+        return username == null ? "" : username.strip().toLowerCase(Locale.ROOT);
+    }
+
+    private static void checkNameAndUsername(String name, String username) {
+        if (name.isEmpty()) throw new BadRequestException("Diga como quer ser chamado.");
+        if (name.length() > 40) throw new BadRequestException("O nome pode ter até 40 letras.");
+        if (!USERNAME.matcher(username).matches())
+            throw new BadRequestException("O usuário precisa de 3 a 20 caracteres: letras minúsculas, números, _ ou ponto.");
     }
 
     private boolean taken(String condition, String value) {

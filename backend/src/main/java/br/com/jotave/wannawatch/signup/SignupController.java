@@ -1,6 +1,7 @@
 package br.com.jotave.wannawatch.signup;
 
 import br.com.jotave.wannawatch.auth.AccountStatus;
+import br.com.jotave.wannawatch.auth.AuthController.AccountResponse;
 import br.com.jotave.wannawatch.auth.AuthUser;
 import br.com.jotave.wannawatch.signup.SignupService.NewAccount;
 import br.com.jotave.wannawatch.signup.SignupService.Registered;
@@ -40,6 +41,8 @@ public class SignupController {
 
     public record VerifyRequest(@NotBlank @Size(max = 20) String code) {}
 
+    public record ConfirmProfileRequest(String displayName, String username) {}
+
     public record PickTitlesRequest(@NotNull @Size(max = SignupService.MAX_TITLES) List<Long> titleIds,
                                     Long favoriteTitleId) {}
 
@@ -61,6 +64,13 @@ public class SignupController {
     @Operation(summary = "Manda outro código (no máximo um por minuto)")
     public void resend(@Parameter(hidden = true) AuthUser user) {
         verification.resend(user);
+    }
+
+    @PutMapping("/api/me/onboarding/profile")
+    @Operation(summary = "Conta criada pelo Google: confirma (ou troca) o nome e o usuário antes dos títulos")
+    public AccountResponse confirmProfile(@Parameter(hidden = true) AuthUser user,
+                                          @RequestBody ConfirmProfileRequest body) {
+        return signup.confirmProfile(user, body.displayName(), body.username());
     }
 
     @PutMapping("/api/me/onboarding/titles")

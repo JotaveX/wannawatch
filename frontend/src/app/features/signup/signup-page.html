@@ -15,7 +15,7 @@
 
     <nav aria-label="Etapas do cadastro">
       <ol class="steps">
-        @for (s of steps; track s.key; let i = $index) {
+        @for (s of steps(); track s.key; let i = $index) {
           <li
             [class.done]="i < index()"
             [class.current]="i === index()"
@@ -36,6 +36,9 @@
     @switch (step()) {
       @case ('account') {
         <ww-signup-account-step />
+      }
+      @case ('profile') {
+        <ww-signup-profile-step />
       }
       @case ('titles') {
         <ww-signup-titles-step />

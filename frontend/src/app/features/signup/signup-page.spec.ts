@@ -15,11 +15,14 @@ const fresh: AccountStatus = {
   email: 'ana@exemplo.com',
   emailVerified: false,
   titlesPicked: false,
+  profileConfirmed: true,
   complete: false,
   admin: false,
 };
 const picked: AccountStatus = { ...fresh, titlesPicked: true };
 const done: AccountStatus = { ...picked, emailVerified: true, complete: true };
+/** conta recém-criada pelo Google: e-mail confirmado, falta o nome/usuário e os títulos */
+const google: AccountStatus = { ...fresh, emailVerified: true, profileConfirmed: false };
 
 /** espera o debounce da busca de títulos */
 const debounce = () => new Promise((r) => setTimeout(r, 300));
@@ -146,6 +149,33 @@ describe('SignupPage', () => {
     await fixture.whenStable();
     expect(el.querySelector('h1')?.textContent).toBe('Confirme seu e-mail');
     expect(el.textContent).toContain('ana@exemplo.com');
+  });
+
+  it('pelo Google: confirma o nome e o usuário e não mostra a etapa do e-mail', async () => {
+    localStorage.setItem('ww.session', JSON.stringify({ token: 't', user, account: google }));
+    const { fixture, el, type, current } = await render();
+    const labels = () => [...el.querySelectorAll('.steps li')].map((li) => li.textContent?.trim());
+    expect(labels()).toEqual(['1 Sua conta', '2 Do que você gosta']);
+    expect(current()).toContain('Sua conta');
+    expect(el.querySelector<HTMLInputElement>('input[name="displayName"]')!.value).toBe('Ana');
+    expect(el.querySelector<HTMLInputElement>('input[name="username"]')!.value).toBe('ana');
+
+    type('username', 'Ana.Filmes');
+    el.querySelector('form')!.dispatchEvent(new Event('submit'));
+    const req = http.expectOne('/api/me/onboarding/profile');
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({ displayName: 'Ana', username: 'ana.filmes' });
+    req.flush({
+      user: { ...user, username: 'ana.filmes' },
+      account: { ...google, profileConfirmed: true },
+    });
+    await fixture.whenStable();
+    expect(TestBed.inject(AuthStore).user()?.username).toBe('ana.filmes');
+    expect(el.querySelector('h1')?.textContent).toBe('Do que você gosta?');
+    expect(current()).toContain('Do que você gosta');
+    expect(labels()).toEqual(['✓ Sua conta (feita)', '2 Do que você gosta']);
+    await debounce();
+    http.expectOne((r) => r.url === '/api/titles');
   });
 
   it('confirma o código e vai para onde ia', async () => {

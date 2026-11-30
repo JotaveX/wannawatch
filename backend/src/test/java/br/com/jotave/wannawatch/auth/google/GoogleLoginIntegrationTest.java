@@ -10,12 +10,14 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import br.com.jotave.wannawatch.TestcontainersConfiguration;
 import br.com.jotave.wannawatch.auth.UnauthorizedException;
 import br.com.jotave.wannawatch.signup.VerificationMailer;
+import com.jayway.jsonpath.JsonPath;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
@@ -69,12 +71,31 @@ class GoogleLoginIntegrationTest {
                 .andExpect(jsonPath("$.user.displayName").value("Ana Lima"))
                 .andExpect(jsonPath("$.account.email").value("ana.lima+filmes@gmail.com"))
                 .andExpect(jsonPath("$.account.emailVerified").value(true))
-                .andExpect(jsonPath("$.account.titlesPicked").value(false));
+                .andExpect(jsonPath("$.account.titlesPicked").value(false))
+                .andExpect(jsonPath("$.account.profileConfirmed").value(false));
         verify(mailer, never()).send(anyString(), anyString(), anyString());
 
         // segunda vez: mesma conta, nada novo
         login("outro-codigo").andExpect(status().isOk()).andExpect(jsonPath("$.user.username").value("ana.lima"));
         assertThat(count("google_sub = 'sub-1'")).isEqualTo(1);
+    }
+
+    @Test
+    void contaNovaConfirmaOuTrocaONomeEOUsuario() throws Exception {
+        googleSays("sub-6", "dani@gmail.com", true, "Dani");
+        String token = JsonPath.read(login("codigo").andReturn().getResponse().getContentAsString(), "$.token");
+
+        confirmProfile(token, "Dani", "bia").andExpect(status().isConflict());
+        confirmProfile(token, "Dani", "a b").andExpect(status().isBadRequest());
+        confirmProfile(token, "  Dani   Souza ", "Dani.Filmes")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.username").value("dani.filmes"))
+                .andExpect(jsonPath("$.user.displayName").value("Dani Souza"))
+                .andExpect(jsonPath("$.account.profileConfirmed").value(true))
+                .andExpect(jsonPath("$.account.complete").value(false));
+        // manter o mesmo usuário não conta como "já existe"
+        confirmProfile(token, "Dani", "dani.filmes").andExpect(status().isOk());
+        confirmProfile(null, "Dani", "dani").andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -156,6 +177,13 @@ class GoogleLoginIntegrationTest {
     private ResultActions login(String code) throws Exception {
         return mvc.perform(post("/api/auth/google").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"code\":\"" + code + "\",\"redirectUri\":\"" + REDIRECT + "\",\"codeVerifier\":\"" + VERIFIER + "\"}"));
+    }
+
+    private ResultActions confirmProfile(String token, String name, String username) throws Exception {
+        var request = put("/api/me/onboarding/profile").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"displayName\":\"" + name + "\",\"username\":\"" + username + "\"}");
+        if (token != null) request.header("Authorization", "Bearer " + token);
+        return mvc.perform(request);
     }
 
     private long count(String where) {

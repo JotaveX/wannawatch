@@ -54,7 +54,13 @@ describe('AuthStore + authInterceptor', () => {
   });
 
   it('só deixa administrador entrar nas telas de admin', () => {
-    const account = { email: 'b@x.com', emailVerified: true, titlesPicked: true, complete: true };
+    const account = {
+      email: 'b@x.com',
+      emailVerified: true,
+      titlesPicked: true,
+      profileConfirmed: true,
+      complete: true,
+    };
     const guard = () =>
       TestBed.runInInjectionContext(() =>
         requireAdmin({} as never, { url: '/admin/videos' } as never),
