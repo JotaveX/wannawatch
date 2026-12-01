@@ -53,10 +53,16 @@ export class CatalogApi {
     });
   }
 
+  /** `seed`: um por visita, para a ordem mudar a cada F5 (fixa durante a paginação). */
   reels(
-    query: TitleFilters & { cursor?: string | null; size?: number } = {},
+    query: TitleFilters & { seed?: string; cursor?: string | null; size?: number } = {},
   ): Observable<CursorPage<ReelCard>> {
     return this.http.get<CursorPage<ReelCard>>(`${this.base}/reels`, { params: params(query) });
+  }
+
+  /** Marca o vídeo do Reels como visto: ele não volta mais no feed (precisa de login). */
+  viewReelVideo(videoId: number): Observable<void> {
+    return this.http.post<void>(`${this.base}/reels/videos/${videoId}/view`, null);
   }
 
   search(q: string, page = 0, size = 20): Observable<Page<SearchHit>> {

@@ -24,7 +24,7 @@ describe('ReelsPage', () => {
     Element.prototype.scrollIntoView = vi.fn();
   });
 
-  const VIDEO = { platform: 'YOUTUBE' as const, key: 'abcDEF12345' };
+  const VIDEO = { id: 7, platform: 'YOUTUBE' as const, key: 'abcDEF12345' };
 
   async function render(
     items = [
@@ -176,10 +176,10 @@ describe('ReelsPage', () => {
       reel(3, { title: 'Terceiro' }),
     ];
 
-    it('só o reel ativo monta o player, sem som e sem os controles do YouTube', async () => {
+    it('o reel ativo e os vizinhos montam o player, sem som e sem os controles do YouTube', async () => {
       const { fixture, el } = await render(withVideo());
       const iframes = el.querySelectorAll('iframe');
-      expect(iframes.length).toBe(1);
+      expect(iframes.length).toBe(2); // o segundo já pré-carrega
       const src = iframes[0].getAttribute('src')!;
       expect(src).toContain('https://www.youtube-nocookie.com/embed/abcDEF12345?');
       expect(src).toContain('mute=1');
@@ -187,11 +187,12 @@ describe('ReelsPage', () => {
       expect(iframes[0].getAttribute('title')).toBe('Vídeo de Primeiro');
       key('j');
       await fixture.whenStable();
-      expect(el.querySelectorAll('iframe').length).toBe(1);
+      expect(el.querySelectorAll('iframe').length).toBe(2); // o anterior continua montado
       expect(el.querySelectorAll('ww-reel-item')[1].querySelector('iframe')).not.toBeNull();
       key('j'); // o terceiro não tem vídeo
       await fixture.whenStable();
-      expect(el.querySelectorAll('iframe').length).toBe(0);
+      expect(el.querySelectorAll('ww-reel-item')[0].querySelector('iframe')).toBeNull();
+      expect(el.querySelectorAll('ww-reel-item')[2].querySelector('iframe')).toBeNull();
       expect(el.querySelectorAll('ww-reel-item')[2].querySelector('.synopsis')?.textContent).toBe(
         'Sinopse.',
       );
@@ -254,6 +255,8 @@ describe('ReelsPage', () => {
       expect(center()).toBeTruthy(); // começou a tocar: o YouTube desenha o ícone no meio
       await player({ currentTime: 0.5 });
       expect(iframe.classList.contains('on')).toBe(true);
+      // apareceu tocando: conta como visto (uma vez só)
+      http.expectOne({ method: 'POST', url: '/api/reels/videos/7/view' }).flush(null);
       // o autoplay já toca: nenhum playVideo a mais
       expect(sent().map((c) => c.func)).not.toContain('playVideo');
 
@@ -273,6 +276,34 @@ describe('ReelsPage', () => {
       expect(iframe.classList.contains('on')).toBe(true);
       await player({ playerState: 0 });
       expect(iframe.classList.contains('on')).toBe(false);
+    });
+
+    it('o próximo reel pré-carrega escondido e pausado, e toca na hora ao virar o ativo', async () => {
+      const { fixture, el } = await render(withVideo());
+      const second = el.querySelectorAll('ww-reel-item')[1];
+      const iframe = second.querySelector('iframe')!;
+      const win = iframe.contentWindow!;
+      const post = vi.spyOn(win, 'postMessage').mockImplementation(() => {});
+      const sent = () => post.mock.calls.map(([m]) => JSON.parse(String(m)).func);
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          data: JSON.stringify({
+            event: 'infoDelivery',
+            info: { playerState: 1, currentTime: 0.5 },
+          }),
+          origin: 'https://www.youtube-nocookie.com',
+          source: win,
+        }),
+      );
+      await fixture.whenStable();
+      expect(sent()).toContain('pauseVideo');
+      expect(sent()).toContain('seekTo');
+      expect(sent()).not.toContain('unMute');
+      expect(iframe.classList.contains('on')).toBe(false);
+      post.mockClear();
+      key('j');
+      await fixture.whenStable();
+      expect(sent()).toContain('playVideo');
     });
 
     it('o volume liga o som, vai ao zero e vale para o feed todo', async () => {

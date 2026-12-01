@@ -9,6 +9,7 @@ import br.com.jotave.wannawatch.catalog.api.CatalogDtos.TitleCard;
 import br.com.jotave.wannawatch.catalog.api.CatalogDtos.TitleDetail;
 import br.com.jotave.wannawatch.catalog.application.FeedService;
 import br.com.jotave.wannawatch.catalog.application.HomeService;
+import br.com.jotave.wannawatch.catalog.application.ReelVideos;
 import br.com.jotave.wannawatch.catalog.application.SearchService;
 import br.com.jotave.wannawatch.catalog.application.TitleQueryService;
 import br.com.jotave.wannawatch.catalog.application.TitleSort;
@@ -24,7 +25,10 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -40,8 +44,11 @@ public class CatalogController {
     private final FeedService feeds;
     private final HomeService home;
     private final SearchService search;
+    private final ReelVideos reelVideos;
 
-    public CatalogController(TitleQueryService titles, FeedService feeds, HomeService home, SearchService search) {
+    public CatalogController(TitleQueryService titles, FeedService feeds, HomeService home, SearchService search,
+                             ReelVideos reelVideos) {
+        this.reelVideos = reelVideos;
         this.titles = titles;
         this.feeds = feeds;
         this.home = home;
@@ -91,14 +98,22 @@ public class CatalogController {
     }
 
     @GetMapping("/reels")
-    @Operation(summary = "Feed do Reels, paginado por cursor: personalizado com login, por popularidade sem; com o vídeo aprovado de cada título")
+    @Operation(summary = "Feed do Reels, paginado por cursor: personalizado com login, por popularidade sem; com o vídeo aprovado de cada título (com login, só os que a pessoa ainda não viu). O seed (um por visita) varia a ordem")
     public CursorResponse<ReelCard> reels(
             @Parameter(hidden = true) Optional<AuthUser> user,
+            @RequestParam(required = false) @Pattern(regexp = "[A-Za-z0-9_-]{1,64}") String seed,
             @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "10") @Min(1) @Max(50) int size,
             @RequestParam(required = false) MediaType type,
             @RequestParam(required = false) String genre) {
-        return feeds.reels(user, cursor, size, type, genre);
+        return feeds.reels(user, seed, cursor, size, type, genre);
+    }
+
+    @PostMapping("/reels/videos/{videoId}/view")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Marca o vídeo do Reels como visto: ele não volta no feed da pessoa")
+    public void viewReelVideo(@Parameter(hidden = true) AuthUser user, @PathVariable long videoId) {
+        reelVideos.markViewed(user.id(), videoId);
     }
 
     @GetMapping("/search")

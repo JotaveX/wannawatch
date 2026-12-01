@@ -43,7 +43,7 @@ public record RecommendationProperties(
         if (diversity == null) diversity = new Diversity(10, 3);
         if (maybeCooldown == null) maybeCooldown = Duration.ofDays(7);
         if (cacheTtl == null) cacheTtl = Duration.ofMinutes(10);
-        if (feed == null) feed = new Feed(0.15, 5, 0.25, Duration.ofMinutes(30), 0.6, 0.4, 0.15, 0.9);
+        if (feed == null) feed = new Feed(0.15, 5, 0.25, Duration.ofMinutes(30), 0.6, 0.4, 0.15, 0.25, 0.9);
         if (group == null) group = GroupParams.defaults();
     }
 
@@ -57,9 +57,10 @@ public record RecommendationProperties(
      * @param snapshotTtl           quanto tempo a ordem de uma visita fica guardada para a paginação
      * @param reelsScore            ordem do Reels = reelsScore·score + reelsPopularity·popularidade
      *                              + reelsVideoBoost (só para quem tem vídeo aprovado)
+     *                              + reelsNoise·ruído(seed, id) (cada visita vem numa ordem diferente)
      * @param swipeReasonPercentile o Swipe só mostra o motivo dos títulos a partir desse percentil do deck
      */
     public record Feed(double swipeNoise, int explorationEvery, double explorationGenreShare, Duration snapshotTtl,
-                       double reelsScore, double reelsPopularity, double reelsVideoBoost,
+                       double reelsScore, double reelsPopularity, double reelsVideoBoost, double reelsNoise,
                        double swipeReasonPercentile) {}
 }

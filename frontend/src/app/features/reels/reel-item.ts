@@ -45,7 +45,9 @@ const RESTART_BEFORE_END_S = 0.6;
  * Um reel. Sem vídeo: a sinopse em destaque sobre a imagem escurecida. Com vídeo: o vídeo ocupa o
  * reel inteiro (sem o pôster atrás), com só o título por cima. Ações à direita nos dois casos.
  *
- * O player só existe no reel ativo (um iframe por vez). Toca sozinho e sem som; com
+ * O player é montado no reel ativo e nos vizinhos (o anterior e os dois próximos, ver `near`):
+ * os vizinhos começam a tocar sem som, escondidos, e pausam logo no começo, então o vídeo já está
+ * carregado quando a pessoa rola até eles. No reel ativo toca sozinho e sem som; com
  * `prefers-reduced-motion` espera o play. A interface do YouTube não aparece: o iframe só fica
  * visível depois que o vídeo começa a tocar; é maior que o reel, então o título e as marcas de cima
  * e de baixo ficam cortados para fora; o ícone que ele desenha no meio ao voltar a tocar fica sob o
@@ -65,7 +67,7 @@ const RESTART_BEFORE_END_S = 0.6;
       [attr.aria-describedby]="'why-' + card().id"
     >
       @if (embed(); as src) {
-        @if (playing()) {
+        @if (mounted()) {
           <iframe
             #player
             class="video"
@@ -207,8 +209,10 @@ export class ReelItem {
   readonly liked = input(false);
   readonly saved = input(false);
   readonly eager = input(false);
-  /** reel na tela: só ele monta o player */
+  /** reel na tela: só ele toca */
   readonly active = input(false);
+  /** perto do reel na tela: monta o player antes, para o vídeo já estar carregado na chegada */
+  readonly near = input(false);
   /** o som vale para o feed todo (quem ligou num reel continua com som no próximo) */
   readonly muted = input(true);
   /** volume de 0 a 100, também do feed todo */
@@ -218,6 +222,8 @@ export class ReelItem {
   readonly share = output<void>();
   readonly muteToggle = output<void>();
   readonly volumeChange = output<number>();
+  /** o vídeo apareceu tocando na tela (conta como visto) */
+  readonly watched = output<void>();
   /** avisa quando este reel ocupa a maior parte da tela */
   readonly visible = output<number>();
 
@@ -243,6 +249,10 @@ export class ReelItem {
   private revealed = false;
   /** quando mandamos voltar ao início: o player ainda manda o tempo antigo por um instante */
   private restartedAt = 0;
+  /** o player já mandou alguma mensagem (está pronto para comandos) */
+  private ready = false;
+  /** pausamos o player fora da tela: ao virar o ativo, precisa do playVideo (o autoplay já foi) */
+  private held = false;
 
   /** quantas pessoas querem ver (os amigos + eu) */
   protected readonly likeCount = computed(
@@ -254,7 +264,8 @@ export class ReelItem {
   protected readonly link = computed(() => titleLink(this.card()));
   /** o que o volume mostra: sem som conta como zero */
   protected readonly level = computed(() => (this.muted() ? 0 : this.volume()));
-  protected readonly playing = computed(() => this.active() && this.started());
+  /** o iframe existe no reel ativo e nos vizinhos (pré-carregando) */
+  protected readonly mounted = computed(() => this.active() || this.near());
   /** URL do embed; a do iframe não muda com som/pausa (isso vai por mensagem), senão o vídeo recomeçaria */
   protected readonly embed = computed<SafeResourceUrl | null>(() => {
     const key = this.card().video?.key;
@@ -277,10 +288,22 @@ export class ReelItem {
   });
 
   constructor() {
-    // saiu da tela: na volta começa de novo
+    // virou o ativo: o player pré-carregado (pausado) volta a tocar com o som do feed
+    // saiu da tela: pausa no começo e sem som, e na volta começa de novo
     effect(() => {
-      if (this.active()) return;
+      if (this.active()) {
+        untracked(() => {
+          if (!this.ready) return;
+          this.sync();
+          if (this.held && this.started() && !this.paused()) {
+            this.held = false;
+            this.send('playVideo');
+          }
+        });
+        return;
+      }
       untracked(() => {
+        if (this.ready) this.hold();
         this.started.set(!this.reducedMotion);
         this.paused.set(this.reducedMotion);
         this.onScreen.set(false);
@@ -294,13 +317,14 @@ export class ReelItem {
       });
     });
     // um comando por mudança: arrastar o volume manda só setVolume (sem repetir som e play)
+    // os vizinhos pré-carregando ficam sempre sem som
     effect(() => {
       const volume = this.volume();
-      untracked(() => this.send('setVolume', [volume]));
+      untracked(() => this.active() && this.send('setVolume', [volume]));
     });
     effect(() => {
       const muted = this.muted();
-      untracked(() => this.send(muted ? 'mute' : 'unMute'));
+      untracked(() => this.active() && this.send(muted ? 'mute' : 'unMute'));
     });
     // play/pause só quando muda de verdade: o autoplay já toca sozinho, e cada playVideo a mais
     // faz o YouTube desenhar o ícone dele no meio do vídeo
@@ -310,6 +334,8 @@ export class ReelItem {
       if (paused === wasPaused) return;
       wasPaused = paused;
       untracked(() => {
+        if (!this.active()) return;
+        if (!paused) this.held = false;
         this.send(paused ? 'pauseVideo' : 'playVideo');
         if (paused) this.uncover();
         else this.cover();
@@ -362,7 +388,9 @@ export class ReelItem {
 
   /** Estado, tempo e duração que o player manda: decidem quando o vídeo aparece e o loop. */
   private onPlayerMessage(data: { event?: string; info?: unknown }): void {
-    if (data?.event === 'onReady') this.sync();
+    const first = !this.ready;
+    this.ready = true;
+    if (data?.event === 'onReady' || first) this.sync();
     const info = (data?.event === 'infoDelivery' ? data.info : null) as {
       playerState?: number;
       currentTime?: number;
@@ -376,6 +404,14 @@ export class ReelItem {
     }
     if (typeof info?.currentTime === 'number') this.currentTime = info.currentTime;
     if (typeof info?.duration === 'number' && info.duration > 0) this.duration = info.duration;
+
+    // pré-carregando (ou esperando o play, com movimento reduzido): o autoplay começou a tocar
+    // escondido e já carregou o começo; pausa e espera virar o ativo
+    if (!this.active() || !this.started()) {
+      if (this.playerState === PLAYING) this.hold();
+      this.onScreen.set(false);
+      return;
+    }
 
     const nearEnd =
       Date.now() - this.restartedAt > 1000 &&
@@ -396,6 +432,7 @@ export class ReelItem {
     const shown = this.revealed
       ? [PLAYING, PAUSED, BUFFERING].includes(this.playerState)
       : this.playerState === PLAYING && this.currentTime >= REVEAL_AFTER_S;
+    if (shown && !this.revealed) this.watched.emit();
     if (shown) this.revealed = true;
     this.onScreen.set(shown);
   }
@@ -411,6 +448,14 @@ export class ReelItem {
     this.covering.set(false);
   }
 
+  /** Pausa no começo e sem som (o vídeo fica carregado para quando o reel virar o ativo). */
+  private hold(): void {
+    this.held = true;
+    this.send('pauseVideo');
+    this.send('seekTo', [0, true]);
+    this.send('mute');
+  }
+
   private send(func: string, args: unknown[] = []): void {
     this.player()?.nativeElement.contentWindow?.postMessage(
       JSON.stringify({ event: 'command', func, args }),
@@ -420,6 +465,10 @@ export class ReelItem {
 
   /** Manda o estado de som, volume e pausa para o player (quando ele fica pronto). */
   private sync(): void {
+    if (!this.active()) {
+      this.send('mute');
+      return;
+    }
     this.send('setVolume', [this.volume()]);
     this.send(this.muted() ? 'mute' : 'unMute');
     if (this.paused()) this.send('pauseVideo');

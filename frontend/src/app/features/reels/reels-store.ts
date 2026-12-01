@@ -2,12 +2,16 @@ import { DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CatalogApi } from '../../core/api/catalog-api';
 import { ReelCard } from '../../core/api/models';
+import { newSeed } from '../swipe/swipe-store';
 
 export const REELS_PAGE = 10;
 /** Busca mais quando faltam estes reels para o fim. */
 export const LOAD_AHEAD = 3;
 
-/** Feed do Reels por cursor (rolagem infinita). */
+/**
+ * Feed do Reels por cursor (rolagem infinita). Cada visita tem um seed novo, então o F5 traz outra
+ * ordem; os vídeos vistos são marcados no back e não voltam.
+ */
 @Injectable()
 export class ReelsStore {
   private readonly api = inject(CatalogApi);
@@ -16,6 +20,9 @@ export class ReelsStore {
   /** undefined = ainda não buscou; null = acabou */
   private cursor: string | null | undefined = undefined;
   private fetching = false;
+  private readonly seed = newSeed();
+  /** vídeos já marcados como vistos nesta visita (marca uma vez só) */
+  private readonly viewed = new Set<number>();
 
   readonly items = signal<ReelCard[]>([]);
   readonly status = signal<'loading' | 'ready' | 'error'>('loading');
@@ -30,7 +37,7 @@ export class ReelsStore {
     else this.loadingMore.set(true);
 
     this.api
-      .reels({ cursor: this.cursor, size: REELS_PAGE })
+      .reels({ seed: this.seed, cursor: this.cursor, size: REELS_PAGE })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (page) => {
@@ -48,6 +55,17 @@ export class ReelsStore {
           if (first) this.status.set('error');
         },
       });
+  }
+
+  /** O vídeo do reel começou a tocar na tela: conta como visto (falhar não atrapalha o feed). */
+  watched(card: ReelCard): void {
+    const id = card.video?.id;
+    if (id == null || this.viewed.has(id)) return;
+    this.viewed.add(id);
+    this.api
+      .viewReelVideo(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ error: () => this.viewed.delete(id) });
   }
 
   /** Chamado quando o reel `index` aparece na tela. */

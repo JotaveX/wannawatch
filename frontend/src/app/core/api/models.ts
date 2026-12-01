@@ -42,6 +42,8 @@ export interface TitleCard {
 
 /** Vídeo curto aprovado de um título; toca pelo embed do YouTube (`key` = id do vídeo). */
 export interface ReelVideo {
+  /** id do vídeo no back (para marcar como visto) */
+  id: number;
   platform: 'YOUTUBE';
   key: string;
 }

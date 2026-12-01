@@ -245,6 +245,32 @@ class RecommendationApiIntegrationTest {
 
             assertThat(reels).doesNotContain(c1, c2).hasSize(12).endsWith(s8);
         }
+
+        @Test
+        void videoJaVistoNaoVoltaMasOTituloPodeVoltarComOutroVideoOuSoASinopse() throws Exception {
+            long primeiro = video(a1, "primeiro001", 0);
+            long segundo = video(a1, "segundo0001", 1);
+
+            assertThat(reelVideo(jotave, a1)).isEqualTo("primeiro001");
+            view(jotave, primeiro);
+            view(jotave, primeiro); // idempotente
+            assertThat(reelVideo(jotave, a1)).isEqualTo("segundo0001");
+            assertThat(reelVideo(bia, a1)).isEqualTo("primeiro001"); // cada um com os seus vistos
+            view(jotave, segundo);
+            assertThat(reelVideo(jotave, a1)).isNull();
+            assertThat(walk(jotave, "/api/reels", Map.of("size", "5"), null)).contains(a1);
+
+            mvc.perform(post("/api/reels/videos/" + primeiro + "/view")).andExpect(status().isUnauthorized());
+        }
+
+        @Test
+        void cadaVisitaVemNumaOrdemDiferenteMasSemRepetirNaPaginacao() throws Exception {
+            List<Long> a = walk(jotave, "/api/reels", Map.of("size", "5", "seed", "visita1"), null);
+            List<Long> b = walk(jotave, "/api/reels", Map.of("size", "5", "seed", "visita2"), null);
+            assertThat(a).doesNotHaveDuplicates().hasSize(14);
+            assertThat(b).containsExactlyInAnyOrderElementsOf(a).isNotEqualTo(a);
+            assertThat(walk(jotave, "/api/reels", Map.of("size", "5", "seed", "visita1"), null)).isEqualTo(a);
+        }
     }
 
     @Nested
@@ -338,6 +364,26 @@ class RecommendationApiIntegrationTest {
                         .content("{\"username\":\"" + username + "\",\"password\":\"wannawatch\"}"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         return JsonPath.read(body, "$.token");
+    }
+
+    private long video(long titleId, String key, int rank) {
+        return jdbc.sql("""
+                INSERT INTO title_video (title_id, source, platform, external_key, search_rank, status)
+                VALUES (:t, 'MANUAL', 'YOUTUBE', :k, :r, 'APPROVED') RETURNING id""")
+                .param("t", titleId).param("k", key).param("r", rank).query(Long.class).single();
+    }
+
+    private void view(String token, long videoId) throws Exception {
+        mvc.perform(post("/api/reels/videos/" + videoId + "/view").header("Authorization", "Bearer " + token))
+                .andExpect(status().isNoContent());
+    }
+
+    /** O vídeo com que o título vem no Reels da pessoa (null = só a sinopse). */
+    private String reelVideo(String token, long titleId) throws Exception {
+        String json = mvc.perform(get("/api/reels").param("size", "50").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        List<String> keys = JsonPath.read(json, "$.items[?(@.id == " + titleId + ")].video.key");
+        return keys.isEmpty() ? null : keys.getFirst();
     }
 
     private void like(String token, long titleId) throws Exception {

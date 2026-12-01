@@ -25,13 +25,33 @@ describe('ReelsStore', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  it('a primeira página vai sem cursor', () => {
+  it('a primeira página vai sem cursor, com um seed novo a cada visita', () => {
     store.load();
     const first = reels();
     expect(first.request.params.has('cursor')).toBe(false);
+    const seed = first.request.params.get('seed');
+    expect(seed).toBeTruthy();
     expect(first.request.params.get('size')).toBe('10');
     first.flush({ items: range(1, 10), nextCursor: 'c1' });
     expect(store.status()).toBe('ready');
+    // a paginação segue com o mesmo seed; outra visita (outro store) sorteia outro
+    store.load();
+    expect(reels().request.params.get('seed')).toBe(seed);
+    const other = TestBed.runInInjectionContext(() => new ReelsStore());
+    other.load();
+    expect(reels().request.params.get('seed')).not.toBe(seed);
+  });
+
+  it('marca o vídeo como visto uma vez só e ignora reel sem vídeo', () => {
+    const withVideo = {
+      ...card(1),
+      video: { id: 7, platform: 'YOUTUBE' as const, key: 'abcDEF12345' },
+    };
+    store.watched(withVideo);
+    store.watched(withVideo);
+    http.expectOne({ method: 'POST', url: '/api/reels/videos/7/view' }).flush(null);
+    store.watched({ ...card(2), video: null });
+    http.verify();
   });
 
   it('pede a próxima página ao faltar 3 reels e para quando acaba', () => {

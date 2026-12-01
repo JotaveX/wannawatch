@@ -33,7 +33,8 @@ import org.springframework.transaction.annotation.Transactional;
  * não pula nem repete nada enquanto o score muda com os swipes.
  *
  * <p>No Reels, quem tem vídeo aprovado ({@link ReelVideos}) ganha um reforço na ordem e vem com o
- * vídeo; o resto continua sendo reel de sinopse.
+ * vídeo; o resto continua sendo reel de sinopse. Com login, vídeo já visto não volta. O {@code seed}
+ * (um por visita) soma um ruído à ordem, para o feed não ser a mesma sequência a cada F5.
  */
 @Service
 @Transactional(readOnly = true)
@@ -58,18 +59,19 @@ public class FeedService {
         this.props = props;
     }
 
-    public CursorResponse<ReelCard> reels(Optional<AuthUser> user, String cursor, int size, MediaType type,
-                                          String genre) {
+    public CursorResponse<ReelCard> reels(Optional<AuthUser> user, String seed, String cursor, int size,
+                                          MediaType type, String genre) {
         CursorResponse<TitleCard> page;
-        if (user.isPresent()) {
-            long me = user.get().id();
-            page = fromSnapshot(FeedSnapshots.key(me, "reels", "", type, genre), cursor, size,
-                    () -> personalized.reelsOrder(me, candidates(type, genre), videos.titlesWithVideo()),
+        Long me = user.map(AuthUser::id).orElse(null);
+        if (me != null) {
+            String key = FeedSnapshots.key(me, "reels", seed == null ? "" : seed, type, genre);
+            page = fromSnapshot(key, cursor, size,
+                    () -> personalized.reelsOrder(me, candidates(type, genre), videos.titlesWithVideo(me), seed),
                     (shown, deck) -> recommendations.reasons(me, shown));
         } else {
-            page = reels(cursor, size, type, genre);
+            page = reels(seed, cursor, size, type, genre);
         }
-        Map<Long, ReelVideo> byTitle = videos.forTitles(page.items().stream().map(TitleCard::id).toList());
+        Map<Long, ReelVideo> byTitle = videos.forTitles(page.items().stream().map(TitleCard::id).toList(), me);
         return new CursorResponse<>(page.items().stream().map(c -> new ReelCard(c, byTitle.get(c.id()))).toList(),
                 page.nextCursor());
     }
@@ -125,9 +127,11 @@ public class FeedService {
 
     /**
      * Reels sem login: {@code reelsPopularity·percentil da popularidade + reelsVideoBoost} (se tiver
-     * vídeo), a mesma conta do personalizado sem a parte do gosto. Cursor = (chave, id).
+     * vídeo), a mesma conta do personalizado sem a parte do gosto, mais o ruído do seed (o mesmo
+     * {@code md5("seed:id")} do {@link br.com.jotave.wannawatch.recommendation.domain.SeededNoise}).
+     * Cursor = (chave, id).
      */
-    private CursorResponse<TitleCard> reels(String cursor, int size, MediaType type, String genre) {
+    private CursorResponse<TitleCard> reels(String seed, String cursor, int size, MediaType type, String genre) {
         Cursor after = Cursor.decode(cursor);
         Map<String, Object> params = new HashMap<>();
         params.put("wp", props.feed().reelsPopularity());
@@ -137,7 +141,13 @@ public class FeedService {
                     SELECT t.id,
                            :wp * percent_rank() OVER (ORDER BY t.popularity)
                            + CASE WHEN EXISTS (SELECT 1 FROM title_video v WHERE v.title_id = t.id AND\s""");
-        sql.append(ReelVideos.PLAYABLE).append(") THEN :wv ELSE 0 END AS k");
+        sql.append(ReelVideos.PLAYABLE).append(") THEN :wv ELSE 0 END");
+        if (seed != null) {
+            sql.append(" + :wn * (('x' || substr(md5(:seed || ':' || t.id), 1, 8))::bit(32)::bigint / 4294967296.0)");
+            params.put("wn", props.feed().reelsNoise());
+            params.put("seed", seed);
+        }
+        sql.append(" AS k");
         sql.append(" FROM title t WHERE t.in_feeds AND t.overview IS NOT NULL");
         sql.append(SqlFilters.typeAndGenre(type, genre, params));
         sql.append(") r");

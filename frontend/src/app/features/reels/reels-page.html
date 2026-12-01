@@ -22,6 +22,7 @@
               [index]="i"
               [eager]="i < 2"
               [active]="i === active()"
+              [near]="i >= active() - 1 && i <= active() + 2"
               [muted]="muted()"
               [volume]="volume()"
               (muteToggle)="toggleMute()"
@@ -32,6 +33,7 @@
               (save)="toggleSaved(card.id)"
               (share)="share(card.id)"
               (visible)="onVisible($event)"
+              (watched)="store.watched(card)"
             />
           } @empty {
             <div class="placeholder message"><ww-mascot [size]="112" /><h2>Nada por aqui ainda</h2></div>

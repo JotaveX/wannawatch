@@ -101,7 +101,8 @@ Documentação interativa (Swagger): <http://localhost:8081/swagger-ui.html>
 | `GET /api/titles/{id}` | Detalhe completo: elenco, equipe, trailer, onde assistir, parecidos |
 | `GET /api/home` | Destaque e fileiras da Home (com login: personalizadas, com "Pra você") |
 | `GET /api/swipe/deck?seed=&cursor=&size=` | Deck do Swipe: com login, personalizado (varia com a `seed`); sem, aleatório fixo por `seed` |
-| `GET /api/reels?cursor=&size=` | Feed do Reels: com login, personalizado; sem, por popularidade. Cada item traz `video` (`{ platform, key }`) quando o título tem vídeo aprovado, senão `null` |
+| `GET /api/reels?seed=&cursor=&size=` | Feed do Reels: com login, personalizado; sem, por popularidade. O `seed` (um por visita) embaralha um pouco a ordem, então cada F5 vem diferente. Cada item traz `video` (`{ id, platform, key }`) quando o título tem vídeo aprovado (com login, só um que a pessoa ainda não viu), senão `null` |
+| `POST /api/reels/videos/{id}/view` | Marca o vídeo como visto (login): ele não volta no Reels da pessoa; o título pode voltar com outro vídeo ou só com a sinopse |
 | `GET /api/search?q=&page=&size=` | Busca fuzzy por título, pessoa e gênero. Se a primeira página tiver menos de 3 acertos pelo nome, pergunta à TMDB e importa o que faltar (veja "Catálogo da busca") |
 | `POST /api/auth/login` · `POST /api/auth/logout` · `GET /api/auth/me` | Login por usuário ou e-mail (devolve o token e a etapa do cadastro em `account`) |
 | `GET /api/auth/account` | Quem está logado e em que etapa do cadastro está (`{ user, account }`) |
@@ -293,8 +294,10 @@ Em teste: achar vídeos curtos de cada título para o Reels virar vídeo de verd
 - Tudo entra como `PENDING`; a revisão é em `/admin/videos`, só para administradores
   (`app_user.is_admin`; hoje só o `jvpiloni`, marcado na migration V12).
 - **No Reels**: entra o vídeo aprovado, embutível e não bloqueado no Brasil (com mais de um, o mais
-  bem colocado na busca). Só o reel na tela monta o player (`youtube-nocookie.com`, sem os controles
-  do YouTube, em loop); ele começa sem som e toca sozinho, a não ser com `prefers-reduced-motion`,
+  bem colocado na busca). O player (`youtube-nocookie.com`, sem os controles do YouTube, em
+  loop) é montado no reel na tela e nos vizinhos (o anterior e os dois próximos): os vizinhos
+  carregam o começo do vídeo escondidos, sem som e pausados, então ao rolar ele toca na hora. O
+  vídeo que apareceu tocando conta como visto e não volta mais para a pessoa. Ele começa sem som e toca sozinho, a não ser com `prefers-reduced-motion`,
   que espera o play. O vídeo ocupa o reel inteiro, sem o pôster atrás, e nada da interface do
   YouTube aparece: o iframe só fica visível depois que o vídeo começa a tocar; é maior que o reel,
   então o título e as marcas de cima e de baixo ficam cortados para fora; toda vez que volta a tocar

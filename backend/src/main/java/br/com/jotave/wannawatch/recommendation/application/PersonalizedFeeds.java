@@ -67,9 +67,10 @@ public class PersonalizedFeeds {
 
     /**
      * {@code 0.6·score + 0.4·popularidade}, mais um reforço para quem tem vídeo aprovado (o Reels
-     * fica mais interessante com vídeo); os curtidos vão para o fim (na mesma ordem).
+     * fica mais interessante com vídeo) e {@code reelsNoise·ruído(seed, id)}, para cada visita
+     * variar; os curtidos vão para o fim (na mesma ordem).
      */
-    public List<Long> reelsOrder(long userId, List<Long> candidates, Set<Long> withVideo) {
+    public List<Long> reelsOrder(long userId, List<Long> candidates, Set<Long> withVideo, String seed) {
         UserScores scores = recommendations.scores(userId);
         LongPredicate excluded = recommendations.excluded(scores.profile(), REELS_EXCLUSIONS);
         RecommendationProperties.Feed feed = props.feed();
@@ -78,7 +79,8 @@ public class PersonalizedFeeds {
             if (excluded.test(id)) continue;
             double pop = scores.index().get(id).map(TitleFeatureIndex.Entry::popularity).orElse(0.0);
             double boost = withVideo.contains(id) ? feed.reelsVideoBoost() : 0;
-            order.put(id, feed.reelsScore() * scores.score(id) + feed.reelsPopularity() * pop + boost);
+            double noise = seed == null ? 0 : feed.reelsNoise() * SeededNoise.of(seed, id);
+            order.put(id, feed.reelsScore() * scores.score(id) + feed.reelsPopularity() * pop + boost + noise);
         }
         List<Long> sorted = sortDesc(order);
         Set<Long> liked = scores.profile().liked();

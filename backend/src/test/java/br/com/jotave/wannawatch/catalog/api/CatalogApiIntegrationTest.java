@@ -202,6 +202,18 @@ class CatalogApiIntegrationTest {
         }
 
         @Test
+        void comSeedAOrdemMudaPorVisitaSemRepetirNemPularNaPaginacao() throws Exception {
+            var visitas = new java.util.HashSet<List<Long>>();
+            for (String seed : List.of("a", "b", "c", "d")) {
+                List<Long> all = walk("/api/reels", Map.of("size", "2", "seed", seed));
+                assertThat(all).containsExactlyInAnyOrder(t1, t2, t3, t5, t6, t7);
+                assertThat(walk("/api/reels", Map.of("size", "4", "seed", seed))).isEqualTo(all);
+                visitas.add(all);
+            }
+            assertThat(visitas).hasSizeGreaterThan(1);
+        }
+
+        @Test
         void cursorInvalidoDa400() throws Exception {
             mvc.perform(get("/api/reels").param("cursor", "nao-e-um-cursor"))
                     .andExpect(status().isBadRequest())
