@@ -6,6 +6,7 @@ import {
   DestroyRef,
   ElementRef,
   inject,
+  linkedSignal,
   signal,
   viewChildren,
 } from '@angular/core';
@@ -16,6 +17,7 @@ import { Icon } from '../../shared/ui/icon';
 import { Poster } from '../../shared/ui/poster';
 import { SegmentOption, Segmented } from '../../shared/ui/segmented';
 import { DiscoverForm } from './discover-form';
+import { Pager } from './pager';
 import { UndoToast } from './undo-toast';
 import { VideoCard } from './video-card';
 
@@ -39,6 +41,9 @@ interface Toast {
 }
 
 const TOAST_MS = 6000;
+/** Títulos por página na Verificação e vídeos por página no Histórico. */
+export const QUEUE_PAGE_SIZE = 8;
+export const HISTORY_PAGE_SIZE = 24;
 
 /**
  * Revisão dos vídeos achados na API do YouTube (/admin/videos, só para administradores).
@@ -47,7 +52,7 @@ const TOAST_MS = 6000;
  */
 @Component({
   selector: 'ww-admin-videos-page',
-  imports: [Button, DiscoverForm, Icon, Poster, Segmented, UndoToast, VideoCard],
+  imports: [Button, DiscoverForm, Icon, Pager, Poster, Segmented, UndoToast, VideoCard],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './admin-videos-page.html',
   styleUrl: './admin-videos-page.css',
@@ -98,6 +103,31 @@ export class AdminVideosPage {
       })
       .sort((a, b) => (b.video.reviewedAt ?? '').localeCompare(a.video.reviewedAt ?? ''));
   });
+
+  readonly queuePages = computed(() => pageCount(this.queue().length, QUEUE_PAGE_SIZE));
+  readonly historyPages = computed(() => pageCount(this.history().length, HISTORY_PAGE_SIZE));
+
+  /** Página da Verificação. Se a última página esvaziar depois de revisar, cai para a anterior. */
+  readonly queuePage = linkedSignal<number, number>({
+    source: this.queuePages,
+    computation: (pages, prev) => Math.min(prev?.value ?? 1, pages),
+  });
+  /** Página do Histórico: volta para a 1 ao trocar o filtro ou a busca. */
+  readonly historyPage = linkedSignal<
+    { filter: HistoryFilter; query: string; pages: number },
+    number
+  >({
+    source: () => ({ filter: this.filter(), query: this.query(), pages: this.historyPages() }),
+    computation: (src, prev) =>
+      prev && prev.source.filter === src.filter && prev.source.query === src.query
+        ? Math.min(prev.value, src.pages)
+        : 1,
+  });
+
+  readonly queueItems = computed(() => pageSlice(this.queue(), this.queuePage(), QUEUE_PAGE_SIZE));
+  readonly historyItems = computed(() =>
+    pageSlice(this.history(), this.historyPage(), HISTORY_PAGE_SIZE),
+  );
 
   readonly stats = computed(() => {
     const all = this.searches().flatMap((s) => s.videos);
@@ -169,6 +199,11 @@ export class AdminVideosPage {
     }
   }
 
+  /** Ao trocar de página, volta para o começo da lista (as abas). */
+  toTop(): void {
+    this.tabButtons()[0]?.nativeElement.scrollIntoView?.({ block: 'start' });
+  }
+
   /** Setas, Home e End trocam de aba (padrão de abas da WAI-ARIA). */
   onTabKey(event: KeyboardEvent): void {
     const i = this.tabs.findIndex((t) => t.id === this.tab());
@@ -237,6 +272,14 @@ export class AdminVideosPage {
         : (detail ?? 'Não deu para falar com o back-end.'),
     );
   }
+}
+
+function pageCount(total: number, size: number): number {
+  return Math.max(1, Math.ceil(total / size));
+}
+
+function pageSlice<T>(items: T[], page: number, size: number): T[] {
+  return items.slice((page - 1) * size, page * size);
 }
 
 function normalize(text: string): string {

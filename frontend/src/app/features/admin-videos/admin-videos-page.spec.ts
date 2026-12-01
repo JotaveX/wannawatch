@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { API_BASE_URL } from '../../core/api/api-config';
 import { TitleVideo, TitleVideoSearch } from '../../core/api/models';
-import { AdminVideosPage } from './admin-videos-page';
+import { AdminVideosPage, HISTORY_PAGE_SIZE, QUEUE_PAGE_SIZE } from './admin-videos-page';
 
 function video(id: number, over: Partial<TitleVideo> = {}): TitleVideo {
   return {
@@ -127,5 +127,54 @@ describe('AdminVideosPage', () => {
     http.match((r) => r.method === 'PATCH').forEach((r) => r.flush(null));
     expect(page.queue()).toEqual([]);
     expect(page.toast()?.text).toBe('2 vídeos reprovados: Duna');
+  });
+
+  it('pagina a fila por título e cai para a página anterior quando a última esvazia', async () => {
+    const { page } = await render();
+    const many = Array.from({ length: QUEUE_PAGE_SIZE + 1 }, (_, i) => ({
+      ...searches[0],
+      titleId: 100 + i,
+      title: `Título ${i}`,
+      videos: [video(100 + i)],
+    }));
+    page.searches.set(many);
+    expect(page.queuePages()).toBe(2);
+    expect(page.queueItems().length).toBe(QUEUE_PAGE_SIZE);
+
+    page.queuePage.set(2);
+    expect(page.queueItems().map((g) => g.titleId)).toEqual([100 + QUEUE_PAGE_SIZE]);
+
+    page.decide(page.queueItems()[0].pending[0], 'Último', 'APPROVED');
+    http.expectOne({ method: 'PATCH' }).flush(null);
+    expect(page.queuePages()).toBe(1);
+    expect(page.queuePage()).toBe(1);
+    expect(page.queueItems().length).toBe(QUEUE_PAGE_SIZE);
+  });
+
+  it('pagina o histórico e volta para a primeira página ao filtrar', async () => {
+    const { page, fixture, el } = await render();
+    page.searches.set([
+      {
+        ...searches[0],
+        videos: Array.from({ length: HISTORY_PAGE_SIZE + 2 }, (_, i) =>
+          video(i + 1, {
+            status: 'APPROVED',
+            reviewedAt: `2026-11-21T10:00:${String(i).padStart(2, '0')}Z`,
+          }),
+        ),
+      },
+    ]);
+    page.tab.set('history');
+    await fixture.whenStable();
+    expect(page.historyItems().length).toBe(HISTORY_PAGE_SIZE);
+    expect(el.querySelector('ww-pager span')?.textContent).toContain('Página 1 de 2');
+
+    (el.querySelector('ww-pager button[aria-label="Próxima página"]') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(page.historyPage()).toBe(2);
+    expect(page.historyItems().length).toBe(2);
+
+    page.query.set('vídeo');
+    expect(page.historyPage()).toBe(1);
   });
 });

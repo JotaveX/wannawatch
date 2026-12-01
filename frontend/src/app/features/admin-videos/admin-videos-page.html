@@ -64,7 +64,7 @@
         }
       </ul>
     } @else {
-      @for (g of queue(); track g.titleId) {
+      @for (g of queueItems(); track g.titleId) {
         <section class="group" [attr.aria-labelledby]="'t-' + g.titleId" animate.leave="group-out">
           <div class="group-head">
             <ww-poster
@@ -110,6 +110,12 @@
           </p>
         </div>
       }
+      <ww-pager
+        label="Páginas da fila"
+        [pages]="queuePages()"
+        [(page)]="queuePage"
+        (pageChange)="toTop()"
+      />
     }
   </div>
 } @else {
@@ -137,7 +143,7 @@
     @if (history().length) {
       <p class="found">{{ history().length }} vídeo(s)</p>
       <ul class="grid ww-stagger">
-        @for (h of history(); track h.video.id) {
+        @for (h of historyItems(); track h.video.id) {
           <li animate.leave="card-out">
             <ww-video-card
               mode="history"
@@ -148,6 +154,12 @@
           </li>
         }
       </ul>
+      <ww-pager
+        label="Páginas do histórico"
+        [pages]="historyPages()"
+        [(page)]="historyPage"
+        (pageChange)="toTop()"
+      />
     } @else if (!loading()) {
       <div class="empty" animate.enter="panel-in">
         <span class="empty-icon"><ww-icon name="list" [size]="28" /></span>
